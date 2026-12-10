@@ -169,11 +169,24 @@ const Pen = {
       const nl = Math.hypot(nx, ny) || 1;
       nx /= nl;
       ny /= nl;
-      const wander = (Math.sin(d * 0.11 + ph1) * 0.6 + Math.sin(d * 0.31 + ph2) * 0.3 + (r() - 0.5) * 0.5) * j;
+      // ink: a confident pen line. it drifts in slow waves, with none of the chalk's shiver
+      const wander = o.ink
+        ? (Math.sin(d * 0.045 + ph1) * 0.75 + Math.sin(d * 0.12 + ph2) * 0.25) * j
+        : (Math.sin(d * 0.11 + ph1) * 0.6 + Math.sin(d * 0.31 + ph2) * 0.3 + (r() - 0.5) * 0.5) * j;
       const endIn = over ? Math.min(1, d / 5) : 1,
         endOut = over ? Math.min(1, (total * Math.min(1, p) - d) / 6) : 1;
-      const tp = 0.5 + 0.5 * Math.sqrt(Math.max(0, Math.min(endIn, endOut)));
-      const h = w * press * tp * (0.82 + 0.2 * Math.sin(d * 0.07 + ph3) + 0.1 * Math.sin(d * 0.9 + ph1)) * 0.5;
+      let tp, h;
+      if (o.ink) {
+        // strokes start and end in a point, press harder through the middle,
+        // and run thicker along the flat than up the sides, like a nib held at an angle
+        const tin = over ? Math.min(1, d / 16) : 1,
+          tout = over ? Math.min(1, (total * Math.min(1, p) - d) / 20) : 1;
+        tp = 0.22 + 0.78 * Math.sqrt(Math.max(0, Math.min(tin, tout)));
+        h = w * press * tp * (0.74 + 0.42 * Math.abs(nx * 0.35 + ny * 0.94) + 0.12 * Math.sin(d * 0.035 + ph3)) * 0.5;
+      } else {
+        tp = 0.5 + 0.5 * Math.sqrt(Math.max(0, Math.min(endIn, endOut)));
+        h = w * press * tp * (0.82 + 0.2 * Math.sin(d * 0.07 + ph3) + 0.1 * Math.sin(d * 0.9 + ph1)) * 0.5;
+      }
       const cx = x + nx * wander,
         cy = y + ny * wander;
       lx.push(cx + nx * h);
@@ -188,8 +201,17 @@ const Pen = {
     for (let i = 1; i < m; i++) c.lineTo(lx[i], ly[i]);
     for (let i = m - 1; i >= 0; i--) c.lineTo(rx[i], ry[i]);
     c.closePath();
+    if (o.ink) {
+      // a solid pass under the grain, so the line reads clean instead of speckled
+      const pat = c.fillStyle, al = c.globalAlpha;
+      c.fillStyle = o.col || COL.chalk;
+      c.globalAlpha = al * 0.62;
+      c.fill();
+      c.fillStyle = pat;
+      c.globalAlpha = al;
+    }
     c.fill();
-    if (kind === 'chalk' && w > 1.6) {
+    if (kind === 'chalk' && w > 1.6 && !o.ink) {
       // went over it twice: a thin second pass, a little off
       c.globalAlpha *= 0.5;
       c.lineWidth = w * 0.28;
@@ -256,7 +278,8 @@ const Pen = {
         j: 0.8,
         al: o.al,
         p: o.p,
-        still: o.still
+        still: o.still,
+        ink: o.ink
       });
     c.restore();
   },

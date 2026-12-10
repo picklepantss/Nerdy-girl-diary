@@ -251,9 +251,9 @@ function drawMavis(x) {
     walk = G.gait,
     ph = G.phase,
     bob = -Math.abs(Math.sin(ph)) * 5 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // steps, or breathing when she stands
-  const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 4.1, j: 0.7, seed }, o));
-  const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.dark, w: 4.4, j: 0.7, seed }, o));
-  const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.7, gap: 11, w: 2.4, col, seed }, o));
+  const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 3.6, j: 0.85, seed, ink: 1 }, o));
+  const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.paper, w: 4.0, j: 0.85, seed, ink: 1 }, o));
+  const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.8, gap: 11, w: 2.4, col, seed, ink: 1 }, o));
   c.save();
   c.translate(x, 4);
   c.scale(MS, MS);
@@ -382,6 +382,7 @@ function drawMavis(x) {
     c.arc(ex + 2 + G.look, ey + (G.surprised ? 0 : 1), 2.8, 0, TAU);
     c.fill();
     if (!G.surprised) {
+      c.fillStyle = COL.paper;
       c.fillRect(ex - 9, ey - 9, 18, 7.5); // heavy, unimpressed lids
       ink([ex - 7, ey - 1.5, ex, ey - 2.6, ex + 7, ey - 1.5], 392 + q, { w: 2.0 });
     }
