@@ -189,7 +189,7 @@
       <!-- World layer: houses, street -->
       <g id="world"></g>
       <!-- Our heroine -->
-      <g id="girl" transform="translate(380 622) scale(1.12)"></g>
+      <g id="girl" transform="translate(380 622) scale(1.02)"></g>
     </g>
   </svg>
 
@@ -329,49 +329,68 @@ function buildFar() {
 }
 
 /* ---------- Houses ---------- */
+/* Hand-drawn shape: every edge bows a little and every corner is nudged,
+   so nothing is a perfect rectangle. */
+function wob(pts, j = 2.5, bow = 3.5, close = true) {
+  const p = pts.map(([x, y]) => [x + (rnd() - .5) * 2 * j, y + (rnd() - .5) * 2 * j]);
+  let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  const n = close ? p.length : p.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const k = (rnd() - .5) * 2 * bow * Math.min(1, len / 60);
+    const cx = (a[0] + b[0]) / 2 - dy / len * k, cy = (a[1] + b[1]) / 2 + dx / len * k;
+    d += ` Q${cx.toFixed(1)} ${cy.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
+  }
+  return d + (close ? ' Z' : '');
+}
+const box = (x, y, w, h, j, bow) => wob([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], j, bow);
+
 function house(o) {
   const { cx, w = 270, top = 320, color, roof, trim = '#efe3c8', lit = [], door = '#6b2f22', shutter = '#4a3326' } = o;
-  const L = cx - w / 2, R = cx + w / 2, base = 540;
+  const L = cx - w / 2, R = cx + w / 2, base = 540, lean = (rnd() - .5) * 6;
+  const st = `stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
   const win = (x, y, ww, hh, on, id = '') =>
     `<g ${id ? `id="${id}"` : ''}>
-       <rect class="${on ? 'litwin' : ''}" x="${x}" y="${y}" width="${ww}" height="${hh}" fill="${on ? '#f3d27a' : '#3b3a45'}" stroke="${INK}" stroke-width="4"/>
-       <path d="M${x + ww/2} ${y} v${hh} M${x} ${y + hh/2} h${ww}" stroke="${trim}" stroke-width="4"/>
-       <rect x="${x - 14}" y="${y - 2}" width="12" height="${hh + 4}" fill="${shutter}" stroke="${INK}" stroke-width="3"/>
-       <rect x="${x + ww + 2}" y="${y - 2}" width="12" height="${hh + 4}" fill="${shutter}" stroke="${INK}" stroke-width="3"/>
+       <path d="${box(x - 14, y - 2, 12, hh + 4, 1.5, 2)}" fill="${shutter}" ${st} stroke-width="3"/>
+       <path d="${box(x + ww + 2, y - 2, 12, hh + 4, 1.5, 2)}" fill="${shutter}" ${st} stroke-width="3"/>
+       <path class="${on ? 'litwin' : ''}" d="${box(x, y, ww, hh, 2, 3)}" fill="${on ? '#f3d27a' : '#3b3a45'}" ${st}/>
+       <path d="${wob([[x + ww / 2, y + 2], [x + ww / 2, y + hh - 2]], 1.5, 2, false)} ${wob([[x + 2, y + hh / 2], [x + ww - 2, y + hh / 2]], 1.5, 2, false)}" fill="none" stroke="${trim}" stroke-width="3.5" stroke-linecap="round"/>
+       ${on ? `<path d="M${x + 6} ${y + hh - 8} q6 -14 14 -18" fill="none" stroke="#fff4c8" stroke-width="3" stroke-linecap="round"/>` : ''}
      </g>`;
   return `
   <g>
-    <rect x="${R - 70}" y="${top - 95}" width="26" height="60" fill="#5b3a2c" stroke="${INK}" stroke-width="4"/>
-    <rect x="${L}" y="${top}" width="${w}" height="${base - top}" fill="${color}" stroke="${INK}" stroke-width="4"/>
-    <path d="M${L} ${top + 70} h${w} M${L} ${top + 140} h${w}" stroke="rgba(0,0,0,.12)" stroke-width="3"/>
-    <rect x="${R - w * .3}" y="${top}" width="${w * .3}" height="${base - top}" fill="url(#hatch)"/>
-    <path d="${zigzag(L + 6, R - 6, top + 200, 18, 9, 4)}" fill="none" stroke="rgba(28,20,17,.18)" stroke-width="3"/>
-    <path d="M${L - 22} ${top + 4} L${cx} ${top - 105} L${R + 22} ${top + 4} Z" fill="${roof}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M${cx} ${top - 105} L${R + 22} ${top + 4} L${cx} ${top + 4} Z" fill="url(#hatchX)"/>
-    <path d="M${L + 4} ${top - 8} L${cx - 4} ${top - 96} M${L + 30} ${top - 4} L${cx} ${top - 70}" stroke="rgba(255,240,210,.35)" stroke-width="3" stroke-linecap="round"/>
+    <path d="${wob([[R - 72, top - 30], [R - 70, top - 96], [R - 44, top - 98], [R - 44, top - 40]], 2, 3)}" fill="#5b3a2c" ${st}/>
+    <path d="${wob([[L + lean, top], [R + lean, top], [R + 2, base], [L - 2, base]], 2.5, 5)}" fill="${color}" ${st}/>
+    <path d="M${R - w * .28} ${top + 4} L${R - 2} ${top + 4} L${R} ${base - 2} L${R - w * .28} ${base - 2} Z" fill="url(#hatch)"/>
+    <path d="${wob([[L + 4, top + 72], [R - 4, top + 72]], 2, 4, false)} ${wob([[L + 4, top + 146], [R - 4, top + 146]], 2, 4, false)}" fill="none" stroke="rgba(0,0,0,.14)" stroke-width="3" stroke-linecap="round"/>
+    <path d="${wob([[L - 24 + lean, top + 6], [cx + lean, top - 106], [R + 24 + lean, top + 6], [R + 10 + lean, top + 14], [L - 10 + lean, top + 14]], 2.5, 7)}" fill="${roof}" ${st}/>
+    <path d="M${cx + lean} ${top - 100} L${R + 18 + lean} ${top + 6} L${cx + lean} ${top + 6} Z" fill="url(#hatchX)"/>
+    <path d="M${L + 2 + lean} ${top - 6} Q${L + 50} ${top - 50} ${cx - 6 + lean} ${top - 94}" fill="none" stroke="rgba(255,240,210,.35)" stroke-width="3" stroke-linecap="round"/>
     ${win(L + 34, top + 24, 60, 56, lit.includes(0), o.winId0 || '')}
     ${win(R - 94, top + 24, 60, 56, lit.includes(1))}
     ${win(L + 34, top + 118, 60, 66, lit.includes(2))}
     ${win(R - 94, top + 118, 60, 66, lit.includes(3))}
-    <rect x="${cx - 27}" y="${base - 90}" width="54" height="90" fill="${door}" stroke="${INK}" stroke-width="4"/>
-    <circle cx="${cx + 15}" cy="${base - 45}" r="4" fill="#e6c25a" stroke="${INK}" stroke-width="2"/>
-    <rect x="${cx - 40}" y="${base - 6}" width="80" height="10" fill="#b5a58a" stroke="${INK}" stroke-width="3"/>
-    <ellipse cx="${L + 20}" cy="${base - 8}" rx="34" ry="22" fill="#55602c" stroke="${INK}" stroke-width="4"/>
-    <ellipse cx="${R - 20}" cy="${base - 8}" rx="34" ry="22" fill="#55602c" stroke="${INK}" stroke-width="4"/>
+    <path d="M${cx - 27} ${base} L${cx - 28} ${base - 76} Q${cx} ${base - 98} ${cx + 28} ${base - 76} L${cx + 27} ${base} Z" fill="${door}" ${st}/>
+    <circle cx="${cx + 15}" cy="${base - 42}" r="4" fill="#e6c25a" stroke="${INK}" stroke-width="2"/>
+    <path d="${box(cx - 42, base - 6, 84, 11, 2, 2)}" fill="#b5a58a" ${st} stroke-width="3"/>
+    <path d="${curls(L + 20, base - 12, 32, 18, 9, 5)}" fill="#55602c" stroke="${INK}" stroke-width="3"/>
+    <path d="${curls(R - 20, base - 12, 32, 18, 9, 5)}" fill="#55602c" stroke="${INK}" stroke-width="3"/>
   </g>`;
 }
 
 function mailbox(x, id = '') {
   return `<g ${id ? `id="${id}"` : ''}>
-    <rect x="${x - 4}" y="520" width="8" height="58" fill="#6b4a33" stroke="${INK}" stroke-width="3"/>
-    <path d="M${x - 24} 528 v-22 q0 -16 24 -16 q24 0 24 16 v22 z" fill="#8c8f94" stroke="${INK}" stroke-width="4"/>
-    <g class="flag"><rect x="${x + 22}" y="510" width="5" height="22" fill="#c0392b" stroke="${INK}" stroke-width="2"/></g>
+    <path d="${wob([[x - 4, 522], [x + 4, 522], [x + 5, 578], [x - 5, 578]], 1, 2)}" fill="#6b4a33" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M${x - 24} 528 L${x - 25} 506 C${x - 25} 486 ${x + 25} 486 ${x + 24} 506 L${x + 25} 529 Q${x} 532 ${x - 24} 528 Z" fill="#8c8f94" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M${x - 16} 500 q10 -8 22 -6" fill="none" stroke="#c4c7cc" stroke-width="3" stroke-linecap="round"/>
+    <g class="flag"><path d="M${x + 22} 510 l5 0 l1 22 l-5 0 z" fill="#c0392b" stroke="${INK}" stroke-width="2"/></g>
   </g>`;
 }
 
 function tree(x) {
   return `<g>
-    <path d="M${x - 9} 555 L${x - 6} 420 L${x + 6} 420 L${x + 9} 555 Z" fill="#5b3a2c" stroke="${INK}" stroke-width="4"/>
+    <path d="M${x - 11} 556 C${x - 6} 520 ${x - 9} 470 ${x - 4} 420 L${x + 6} 420 C${x + 8} 470 ${x + 6} 520 ${x + 13} 556 Z" fill="#5b3a2c" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
     <path d="M${x - 2} 470 l-3 60 M${x + 3} 440 l2 70" stroke="#3e271d" stroke-width="2.5"/>
     <circle cx="${x - 30}" cy="400" r="44" fill="#6f7a35"/>
     <circle cx="${x + 28}" cy="392" r="48" fill="#6f7a35"/>
@@ -384,8 +403,8 @@ function tree(x) {
 
 function pole(x) {
   return `<g>
-    <rect x="${x - 7}" y="150" width="14" height="425" fill="#4d3325" stroke="${INK}" stroke-width="3"/>
-    <rect x="${x - 50}" y="175" width="100" height="10" fill="#4d3325" stroke="${INK}" stroke-width="3"/>
+    <path d="${wob([[x - 6, 150], [x + 6, 150], [x + 8, 575], [x - 8, 575]], 1.5, 4)}" fill="#4d3325" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="${wob([[x - 50, 174], [x + 50, 171], [x + 50, 182], [x - 50, 185]], 1, 2)}" fill="#4d3325" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
   </g>`;
 }
 
@@ -395,7 +414,9 @@ function buildWorld() {
   // power lines behind everything in world
   const poles = [150, 1050, 1950, 2850 - 400, 3700];
   // lawn, sidewalk, street
-  s += `<rect x="-50" y="538" width="${W}" height="42" fill="#7a8a3a" stroke="${INK}" stroke-width="4"/>`;
+  let lawn = 'M-50 580 L-50 540';
+  for (let x = -50; x < W; x += 60) lawn += ` Q${x + 30} ${536 + rnd() * 8} ${x + 60} ${538 + rnd() * 4}`;
+  s += `<path d="${lawn} L${W} 580 Z" fill="#7a8a3a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
   s += `<rect x="-50" y="578" width="${W}" height="56" fill="#c7b392" stroke="${INK}" stroke-width="4"/>`;
   for (let x = 0; x < W; x += 70) s += `<path d="M${x} 580 l-10 52" stroke="#9c8a6c" stroke-width="3"/>`;
   s += `<rect x="-50" y="632" width="${W}" height="16" fill="#a8977a" stroke="${INK}" stroke-width="4"/>`;
@@ -498,65 +519,95 @@ function buildWorld() {
 
 /* ---------- Mavis (original character) ---------- */
 function buildGirl() {
-  const SKIN = '#f0c39b', HAIR = '#2b1d1a';
+  const SKIN = '#f0c39b', HAIR = '#2b1d1a', MUST = '#d9a536';
+  const st = (w = 3.5) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+  // a tapered leg hanging from the hip at (0,-150)
   const leg = id => `<g id="${id}">
-      <rect x="-7" y="-98" width="14" height="60" fill="${SKIN}" stroke="${INK}" stroke-width="3.5"/>
-      <rect x="-7" y="-42" width="14" height="28" fill="#f4f0e6" stroke="${INK}" stroke-width="3.5"/>
-      <path d="M-10 -16 h18 q12 0 12 9 v7 h-30 z" fill="#c0392b" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
-      <path d="M-10 -3 h30" stroke="#f4f0e6" stroke-width="3"/>
+      <path d="M-9 -152 C-11 -122 -8 -98 -7 -80 C-6 -58 -7 -38 -5 -16 L6 -16 C7 -38 8 -58 7 -80 C9 -102 11 -126 10 -152 Z" fill="${SKIN}" ${st()}/>
+      <path d="M-6 -80 q5 3 12 0" fill="none" stroke="#c9946c" stroke-width="2" stroke-linecap="round"/>
+      <path d="M-7 -44 C-8 -32 -6 -22 -5 -14 L7 -14 C8 -22 9 -32 9 -44 C6 -47 -3 -47 -7 -44 Z" fill="#f4f0e6" ${st(3)}/>
+      <path d="M-6 -38 q7 3 14 0" fill="none" stroke="#c9c0ae" stroke-width="2"/>
+      <path d="M-9 -16 C-13 -8 -12 0 -8 1 C4 3 18 2 25 0 C28 -3 25 -9 18 -10 C12 -11 8 -14 7 -18 Z" fill="#c0392b" ${st()}/>
+      <path d="M-11 -2 C2 0 16 0 26 -1" fill="none" stroke="#f4f0e6" stroke-width="3" stroke-linecap="round"/>
+      <path d="M2 -13 l6 -1 M4 -9 l6 -1" stroke="#f4f0e6" stroke-width="1.8" stroke-linecap="round"/>
     </g>`;
   $('#girl').innerHTML = `
-    <ellipse cx="4" cy="2" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
+    <ellipse cx="6" cy="2" rx="46" ry="7" fill="rgba(0,0,0,.25)"/>
     <g id="bob">
-      <g id="legBack" opacity=".92">${leg('lb')}</g>
+      <g id="legBack">${leg('lb')}</g>
       <g id="legFront">${leg('lf')}</g>
-      <!-- skirt -->
-      <path d="M-28 -140 L30 -140 L42 -92 L-40 -92 Z" fill="#7a4a2a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M-14 -138 l-6 44 M0 -138 v44 M14 -138 l6 44" stroke="#5e3820" stroke-width="2.5"/>
-      <path d="M8 -140 L30 -140 L42 -92 L14 -92 Z" fill="url(#hatch)"/>
-      <!-- back arm -->
-      <path d="M-22 -198 q-14 30 -6 58" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/>
-      <path d="M-22 -198 q-14 30 -6 58" fill="none" stroke="#c99430" stroke-width="10" stroke-linecap="round"/>
-      <!-- torso: striped shirt under mustard cardigan -->
-      <path d="M-28 -206 Q-33 -172 -30 -138 L31 -138 Q34 -172 29 -206 Q0 -216 -28 -206 Z" fill="#d9a536" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M-7 -209 L7 -209 L9 -139 L-9 -139 Z" fill="#ece4cf" stroke="${INK}" stroke-width="3"/>
-      <path d="M-7 -196 h14 M-8 -184 h16 M-8 -172 h16 M-8 -160 h17 M-9 -148 h18" stroke="#2f6f6a" stroke-width="4"/>
-      <circle cx="-14" cy="-178" r="2.5" fill="${INK}"/><circle cx="-14" cy="-160" r="2.5" fill="${INK}"/>
-      <path d="M-28 -200 Q-32 -172 -30 -140 L-18 -140 Q-20 -172 -16 -204 Z" fill="url(#hatch)"/>
-      <!-- book stack hugged to chest -->
-      <g transform="rotate(-6 24 -165)">
-        <rect x="2" y="-158" width="48" height="17" fill="#2f6f6a" stroke="${INK}" stroke-width="3.5"/>
-        <rect x="-2" y="-176" width="52" height="18" fill="#a8322d" stroke="${INK}" stroke-width="3.5"/>
-        <rect x="5" y="-191" width="42" height="15" fill="#e1c16e" stroke="${INK}" stroke-width="3.5"/>
-        <path d="M8 -150 h20 M4 -167 h28 M10 -184 h18" stroke="rgba(255,255,255,.6)" stroke-width="2.5"/>
+
+      <!-- corduroy A-line skirt -->
+      <path d="M-24 -200 C-28 -182 -36 -162 -42 -142 C-22 -134 20 -134 42 -143 C35 -163 29 -182 26 -200 C8 -204 -10 -204 -24 -200 Z" fill="#7a4a2a" ${st(4)}/>
+      <path d="M-12 -198 C-16 -180 -20 -158 -22 -138 M2 -200 C1 -180 1 -158 0 -136 M15 -199 C18 -180 22 -160 24 -138" fill="none" stroke="#5e3820" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M10 -199 C22 -200 26 -198 26 -198 C30 -180 36 -160 42 -143 C30 -138 18 -137 14 -137 C16 -160 13 -182 10 -199 Z" fill="url(#hatch)"/>
+
+      <!-- back arm (sleeve) reaching under the books -->
+      <path d="M-24 -282 C-36 -258 -34 -234 -22 -226 C-8 -218 8 -224 20 -232" fill="none" stroke="${INK}" stroke-width="19" stroke-linecap="round"/>
+      <path d="M-24 -282 C-36 -258 -34 -234 -22 -226 C-8 -218 8 -224 20 -232" fill="none" stroke="#c99430" stroke-width="12" stroke-linecap="round"/>
+
+      <!-- slim torso: cardigan open over a striped shirt -->
+      <path d="M-22 -288 C-33 -282 -35 -262 -33 -240 C-31 -224 -29 -210 -27 -197 C-9 -192 13 -192 29 -197 C30 -216 32 -240 32 -262 C32 -280 25 -289 15 -291 C5 -294 -11 -293 -22 -288 Z" fill="${MUST}" ${st(4)}/>
+      <path d="M-4 -292 C-2 -262 -4 -228 -5 -197 L11 -197 C9 -228 9 -262 11 -292 C6 -294 0 -294 -4 -292 Z" fill="#ece4cf" ${st(3)}/>
+      <path d="M-3 -280 q7 2 13 0 M-3 -268 q7 2 13 0 M-4 -256 q7 2 14 0 M-4 -244 q7 2 14 0 M-4 -232 q8 2 14 0 M-5 -220 q8 2 15 0 M-5 -208 q8 2 15 0" fill="none" stroke="#2f6f6a" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-30 -276 C-34 -256 -32 -230 -28 -200 L-18 -199 C-21 -228 -22 -256 -18 -284 Z" fill="url(#hatch)"/>
+      <circle cx="-12" cy="-250" r="2.4" fill="${INK}"/><circle cx="-13" cy="-230" r="2.4" fill="${INK}"/><circle cx="-14" cy="-210" r="2.4" fill="${INK}"/>
+
+      <!-- books hugged to the chest -->
+      <g transform="rotate(-8 26 -244)">
+        <path d="M3 -232 C16 -234 36 -233 52 -231 L53 -214 C36 -216 18 -216 4 -214 Z" fill="#2f6f6a" ${st()}/>
+        <path d="M-1 -252 C16 -254 36 -253 54 -251 L54 -232 C36 -234 16 -234 0 -232 Z" fill="#a8322d" ${st()}/>
+        <path d="M6 -268 C20 -270 34 -269 48 -267 L48 -252 C34 -253 20 -253 6 -252 Z" fill="#e1c16e" ${st()}/>
+        <path d="M10 -224 q12 -1 22 0 M6 -243 q14 -1 28 0 M12 -260 q8 -1 18 0" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2.5" stroke-linecap="round"/>
       </g>
-      <!-- front arm wrapping the books -->
-      <path d="M18 -200 Q24 -170 18 -152 Q34 -150 50 -160" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M18 -200 Q24 -170 18 -152 Q34 -150 50 -160" fill="none" stroke="#d9a536" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="52" cy="-161" r="7" fill="${SKIN}" stroke="${INK}" stroke-width="3"/>
-      <!-- neck & head -->
-      <rect x="-5" y="-224" width="12" height="18" fill="${SKIN}" stroke="${INK}" stroke-width="3"/>
-      <path d="M-34 -226 Q-42 -294 4 -294 Q48 -294 42 -226 Z" fill="${HAIR}" stroke="${INK}" stroke-width="4"/>
-      <path d="M-30 -232 q-4 -26 4 -44 M-24 -230 q-3 -20 2 -32 M38 -232 q4 -26 -4 -44 M32 -230 q2 -16 -1 -26" fill="none" stroke="#5a4038" stroke-width="2.2" stroke-linecap="round"/>
-      <ellipse cx="6" cy="-250" rx="26" ry="29" fill="${SKIN}" stroke="${INK}" stroke-width="4"/>
-      <path d="M-24 -256 Q-24 -288 6 -288 Q38 -288 36 -256 L28 -262 L20 -256 L12 -263 L4 -256 L-4 -262 L-12 -256 Z" fill="${HAIR}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
-      <path d="M-10 -282 q10 -4 22 -1 M-4 -276 q8 -3 16 0" fill="none" stroke="#6b5048" stroke-width="2" stroke-linecap="round"/>
-      <!-- freckles -->
-      <g fill="#c98a62"><circle cx="-8" cy="-236" r="1.6"/><circle cx="-4" cy="-233" r="1.6"/><circle cx="22" cy="-236" r="1.6"/><circle cx="26" cy="-233" r="1.6"/></g>
-      <!-- eyes (half-lidded by default) -->
+
+      <!-- front arm wrapping round the books -->
+      <path d="M20 -284 C30 -268 30 -250 24 -236 C34 -236 46 -242 54 -252" fill="none" stroke="${INK}" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M20 -284 C30 -268 30 -250 24 -236 C34 -236 46 -242 54 -252" fill="none" stroke="${MUST}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M52 -258 C58 -262 64 -258 62 -251 C60 -245 53 -244 50 -248 Z" fill="${SKIN}" ${st(3)}/>
+      <path d="M56 -255 q3 1 4 4" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+
+      <!-- neck -->
+      <path d="M-1 -314 C-1 -304 -2 -298 -4 -289 L10 -289 C9 -297 9 -305 10 -314 Z" fill="${SKIN}" ${st(3)}/>
+      <path d="M0 -300 q4 3 9 1" fill="none" stroke="#c9946c" stroke-width="2"/>
+
+      <!-- back of the bob, curling under at the ends -->
+      <path d="M-36 -312 C-46 -348 -42 -392 -2 -400 C34 -406 48 -380 40 -352 L24 -352 L-16 -318 C-20 -309 -28 -304 -36 -312 Z" fill="${HAIR}" ${st(4)}/>
+      <path d="M-34 -322 C-38 -344 -36 -366 -26 -380 M-28 -318 C-30 -336 -29 -352 -22 -366" fill="none" stroke="#5a4038" stroke-width="2.2" stroke-linecap="round"/>
+
+      <!-- face in three-quarter view; the nose pokes out of the outline -->
+      <path d="M-22 -352 C-24 -330 -16 -313 -2 -306 C10 -301 22 -306 28 -318 C31 -326 31 -333 32 -339 C37 -341 38 -346 33 -350 C33 -362 30 -372 22 -378 C8 -386 -14 -380 -22 -352 Z" fill="${SKIN}" ${st(3.8)}/>
+      <path d="M-16 -346 C-22 -348 -24 -338 -18 -334" fill="${SKIN}" ${st(3)}/>
+      <!-- side lock of hair in front of the ear -->
+      <path d="M-24 -360 C-30 -342 -30 -324 -20 -310 C-15 -316 -15 -334 -13 -352 Z" fill="${HAIR}" ${st(3)}/>
+      <!-- soft swoopy bangs -->
+      <path d="M-25 -352 C-28 -380 -6 -394 14 -392 C32 -390 40 -376 36 -356 C31 -363 25 -362 21 -357 C16 -365 7 -366 1 -359 C-5 -366 -15 -362 -17 -354 C-19 -350 -23 -349 -25 -352 Z" fill="${HAIR}" ${st(3.5)}/>
+      <path d="M-6 -384 C4 -388 16 -388 26 -382 M2 -376 C10 -379 18 -378 24 -374" fill="none" stroke="#6b5048" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- freckles & blush -->
+      <g fill="#c98a62"><circle cx="-8" cy="-329" r="1.5"/><circle cx="-4" cy="-326" r="1.5"/><circle cx="-10" cy="-325" r="1.3"/><circle cx="26" cy="-328" r="1.4"/></g>
+
+      <!-- eyes: half-lidded by default -->
       <g id="eyes">
-        <circle cx="-4" cy="-245" r="3" fill="${INK}"/><circle cx="20" cy="-245" r="3" fill="${INK}"/>
-        <g id="lids" fill="#e6b28a">
-          <rect x="-12" y="-254" width="16" height="8"/><rect x="12" y="-254" width="16" height="8"/>
+        <circle cx="0" cy="-339" r="3" fill="${INK}"/><circle cx="23" cy="-339" r="2.8" fill="${INK}"/>
+        <g id="lids">
+          <path d="M-8 -347 Q0 -350 8 -347 L8 -340 Q0 -343 -8 -340 Z" fill="#e6b28a"/>
+          <path d="M16 -347 Q23 -350 30 -347 L30 -340 Q23 -343 16 -340 Z" fill="#e6b28a"/>
+          <path d="M-8 -340 Q0 -343 8 -340 M16 -340 Q23 -343 30 -340" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
         </g>
-        <path id="lidLines" d="M-11 -246 h14 M13 -246 h14" stroke="${INK}" stroke-width="2.5"/>
+        <path id="closed" style="display:none" d="M-7 -338 Q0 -335 7 -338 M17 -338 Q23 -335 29 -338" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
       </g>
-      <!-- big square glasses -->
-      <rect x="-14" y="-256" width="22" height="20" rx="4" fill="rgba(255,255,255,.18)" stroke="${INK}" stroke-width="3.5"/>
-      <rect x="11" y="-256" width="22" height="20" rx="4" fill="rgba(255,255,255,.18)" stroke="${INK}" stroke-width="3.5"/>
-      <path d="M8 -248 h3 M-14 -250 l-12 -3 M33 -250 l6 -2" stroke="${INK}" stroke-width="3"/>
-      <path d="M8 -236 q2 4 -2 6" fill="none" stroke="${INK}" stroke-width="2"/>
-      <path id="mouth" d="M2 -229 q5 1 11 -1" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/>
+      <!-- flat, unimpressed brows -->
+      <path id="brows" d="M-8 -354 q8 -2 15 0 M17 -354 q6 -1.5 12 0" fill="none" stroke="${HAIR}" stroke-width="2.6" stroke-linecap="round"/>
+
+      <!-- squarish glasses, drawn with soft corners -->
+      <path d="M-11 -349 C-11 -352 9 -353 10 -349 C12 -342 11 -335 9 -332 C4 -330 -6 -330 -10 -332 C-12 -338 -12 -344 -11 -349 Z" fill="rgba(255,255,255,.18)" ${st(3.2)}/>
+      <path d="M14 -349 C15 -352 30 -352 31 -349 C33 -342 32 -335 30 -332 C26 -330 18 -330 15 -332 C13 -338 13 -344 14 -349 Z" fill="rgba(255,255,255,.18)" ${st(3.2)}/>
+      <path d="M10 -344 q2 -2 4 0 M-11 -345 L-19 -342" fill="none" ${st(2.8)}/>
+      <path d="M-6 -347 l4 -1 M19 -347 l4 -1" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+
+      <!-- small flat mouth -->
+      <path id="mouth" d="M10 -317 C14 -316 18 -316 21 -318" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
     </g>`;
 }
 
@@ -580,8 +631,8 @@ function frame(t) {
     state.phase = state.phase * 0.85; // settle legs
   }
   const sw = Math.sin(state.phase) * (state.walking ? 20 : 0);
-  $('#legFront').setAttribute('transform', `rotate(${sw} 0 -98) translate(6 0)`);
-  $('#legBack').setAttribute('transform', `rotate(${-sw} 0 -98) translate(-8 0)`);
+  $('#legFront').setAttribute('transform', `rotate(${sw} 0 -150) translate(6 0)`);
+  $('#legBack').setAttribute('transform', `rotate(${-sw} 0 -150) translate(-8 0)`);
   const bob = state.walking ? -Math.abs(Math.sin(state.phase)) * 4 : 0;
   $('#bob').setAttribute('transform', `translate(0 ${bob})`);
   $('#world').setAttribute('transform', `translate(${-state.offset} 0)`);
@@ -597,18 +648,24 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 // occasional blink
 setInterval(() => {
-  const lids = $('#lids'); if (!lids || surprised) return;
-  lids.setAttribute('transform', 'scale(1 1)');
-  lids.querySelectorAll('rect').forEach(r => r.setAttribute('height', 14));
-  setTimeout(() => lids.querySelectorAll('rect').forEach(r => r.setAttribute('height', 8)), 140);
+  if (!$('#lids') || surprised) return;
+  $('#lids').style.display = 'none'; $('#closed').style.display = '';
+  $('#eyes').querySelectorAll('circle').forEach(c => c.style.display = 'none');
+  setTimeout(() => {
+    if (surprised) return;
+    $('#lids').style.display = ''; $('#closed').style.display = 'none';
+    $('#eyes').querySelectorAll('circle').forEach(c => c.style.display = '');
+  }, 140);
 }, 3800);
 
 let surprised = false;
 function setSurprised(on) {
   surprised = on;
   $('#lids').style.display = on ? 'none' : '';
-  $('#lidLines').style.display = on ? 'none' : '';
-  $('#mouth').setAttribute('d', on ? 'M4 -230 q4 -5 8 0 q-4 5 -8 0' : 'M2 -229 q5 1 11 -1');
+  $('#closed').style.display = 'none';
+  $('#eyes').querySelectorAll('circle').forEach(c => c.style.display = '');
+  $('#brows').setAttribute('d', on ? 'M-8 -358 q8 -5 15 -1 M17 -358 q6 -4 12 0' : 'M-8 -354 q8 -2 15 0 M17 -354 q6 -1.5 12 0');
+  $('#mouth').setAttribute('d', on ? 'M12 -318 C12 -324 19 -324 19 -318 C19 -313 12 -313 12 -318 Z' : 'M10 -317 C14 -316 18 -316 21 -318');
 }
 
 /* ---------- Sound (tiny Web Audio effects) ---------- */
