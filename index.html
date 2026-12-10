@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mavis's Diary — Chapter 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Gloria+Hallelujah&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1c1411;
+    --paper: #f4ead2;
+    --hand: 'Caveat', 'Gloria Hallelujah', 'Comic Sans MS', cursive;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #2a1c14;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    font-family: var(--hand);
+  }
+  #stage {
+    position: relative;
+    width: min(100vw, 177.78vh);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #6b4530;
+    user-select: none;
+  }
+  #stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #scribbles { pointer-events: none; }
+
+  /* Diary narration card */
+  #card {
+    position: absolute;
+    left: 50%; top: 3.5%;
+    width: 62%;
+    min-height: 15%;
+    transform: translateX(-50%) rotate(-1.2deg);
+    background:
+      linear-gradient(90deg, transparent 7%, rgba(196,70,60,.55) 7%, rgba(196,70,60,.55) 7.3%, transparent 7.3%),
+      repeating-linear-gradient(transparent 0 calc(1.9em - 1px), rgba(70,110,160,.35) calc(1.9em - 1px) 1.9em),
+      var(--paper);
+    border: 3px solid var(--ink);
+    border-radius: 4px;
+    box-shadow: 6px 7px 0 rgba(0,0,0,.35);
+    padding: .35em 1em .5em 9%;
+    font-size: clamp(14px, 2.6vw, 34px);
+    line-height: 1.9em;
+    color: #24303f;
+    opacity: 0;
+    transition: opacity .35s;
+    cursor: pointer;
+  }
+  #card.show { opacity: 1; }
+  #card .date { font-size: .65em; color: #8b3a2e; line-height: 1.2em; display: block; margin-top: .2em; }
+  #card .caret {
+    display: inline-block; width: .5em; height: .9em; margin-left: 2px;
+    border-bottom: 3px solid #24303f; animation: blink 0.8s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #hint {
+    position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%) rotate(1deg);
+    background: #f1d36b; border: 3px solid var(--ink); padding: .1em .8em;
+    font-size: clamp(12px, 2vw, 26px); color: var(--ink);
+    box-shadow: 4px 4px 0 rgba(0,0,0,.35);
+    opacity: 0; transition: opacity .4s; pointer-events: none;
+  }
+  #hint.show { opacity: 1; }
+
+  #voiceBtn {
+    position: absolute; right: 1.5%; bottom: 3%;
+    font-family: var(--hand); font-size: clamp(12px, 1.8vw, 22px);
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px;
+    padding: .1em .6em; cursor: pointer; box-shadow: 3px 3px 0 rgba(0,0,0,.35);
+    z-index: 20;
+  }
+
+  /* Title / end screens */
+  .screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #7a4d33 0%, #3d271b 80%);
+    color: var(--paper); text-align: center; z-index: 10;
+    transition: opacity .8s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+  .cover {
+    background: #5a2f22;
+    border: 4px solid var(--ink);
+    border-radius: 6px 14px 14px 6px;
+    box-shadow: inset 14px 0 0 #43221a, 10px 10px 0 rgba(0,0,0,.4);
+    padding: 4% 7% 4% 9%;
+    transform: rotate(-2deg);
+  }
+  .cover h1 { margin: 0; font-family: 'Gloria Hallelujah', var(--hand); font-size: clamp(24px, 5vw, 64px); color: #f1d36b; letter-spacing: 1px; }
+  .cover p { margin: .3em 0 0; font-size: clamp(14px, 2.4vw, 30px); }
+  .cover .sticker {
+    display: inline-block; margin-top: .6em; background: #e8e1cf; color: #a8322d;
+    border: 3px solid var(--ink); padding: 0 .5em; transform: rotate(4deg); font-size: clamp(12px, 1.8vw, 22px);
+  }
+  .btn {
+    margin-top: 5%;
+    font-family: var(--hand); font-size: clamp(16px, 2.8vw, 34px);
+    background: #f1d36b; color: var(--ink);
+    border: 3px solid var(--ink); border-radius: 8px;
+    padding: .1em 1em; cursor: pointer; box-shadow: 4px 4px 0 rgba(0,0,0,.45);
+  }
+  .btn:hover { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 rgba(0,0,0,.45); }
+  .small { font-size: clamp(11px, 1.6vw, 20px); opacity: .8; margin-top: 1.2em; }
+
+  .hot { cursor: pointer; }
+  .hot .ring { opacity: 0; }
+  .investigate .hot:not(.done) .ring { opacity: 1; animation: pulse 1.4s ease-in-out infinite; }
+  .investigate .hot:not(.done):hover .ring { stroke: #fff6c2; }
+  @keyframes pulse { 50% { stroke-width: 6; opacity: .55; } }
+  .shake { animation: shake .45s; }
+  @keyframes shake {
+    20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); }
+    60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="scene" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a2e20"/>
+        <stop offset="0.55" stop-color="#8a5a3b"/>
+        <stop offset="1" stop-color="#c48a5a"/>
+      </linearGradient>
+      <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#b6ff8a" stop-opacity=".9"/>
+        <stop offset="1" stop-color="#b6ff8a" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="wobble">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/>
+        <feDisplacementMap in="SourceGraphic" scale="3"/>
+      </filter>
+    </defs>
+
+    <!-- Sky (static) -->
+    <rect width="1280" height="720" fill="url(#sky)"/>
+    <circle cx="930" cy="300" r="120" fill="#e3b46f" opacity=".55"/>
+    <circle cx="930" cy="300" r="82" fill="#ecc583" stroke="#1c1411" stroke-width="4"/>
+    <g fill="none" stroke="#a56f49" stroke-width="5" stroke-linecap="round" opacity=".7">
+      <path d="M80 120 h220 M140 140 h130"/>
+      <path d="M560 90 h260 M620 110 h150"/>
+      <path d="M1040 150 h180 M1080 170 h90"/>
+    </g>
+
+    <!-- Far parallax layer -->
+    <g id="far"></g>
+    <!-- World layer: houses, street -->
+    <g id="world"></g>
+    <!-- Our heroine -->
+    <g id="girl" transform="translate(380 622) scale(1.12)"></g>
+  </svg>
+
+  <svg id="scribbles" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" filter="url(#wobble)"></svg>
+
+  <div id="card"><span id="cardText"></span><span class="caret"></span></div>
+  <div id="hint">Click things to investigate (0/4)</div>
+  <button id="voiceBtn" title="Toggle voice & sound">🔊 voice on</button>
+
+  <div id="title" class="screen">
+    <div class="cover">
+      <h1>Mavis's Diary</h1>
+      <p>Chapter 1: The Lawn That Never Grows</p>
+      <span class="sticker">PRIVATE. this means YOU.</span>
+    </div>
+    <button class="btn" id="startBtn">open the diary</button>
+    <div class="small">Click the note card to skip ahead · works best with sound on</div>
+  </div>
+
+  <div id="end" class="screen hidden">
+    <div class="cover">
+      <h1>to be continued…</h1>
+      <p>Entry #41: The House on Maple Court</p>
+      <span class="sticker">clues found: 4/4</span>
+    </div>
+    <button class="btn" id="againBtn">read it again</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Mavis's Diary — Chapter 1 prototype
+   All art is drawn in SVG below. Original character & setting.
+   ============================================================ */
+const NS = 'http://www.w3.org/2000/svg';
+const INK = '#1c1411';
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Seeded random so the street looks the same every time
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/* ---------- Far layer: hazy trees & rooftops ---------- */
+function buildFar() {
+  let s = '';
+  // distant rooftops
+  for (let x = -40; x < 2400; x += 150 + rnd() * 60) {
+    const w = 110 + rnd() * 50, h = 50 + rnd() * 30, base = 470;
+    s += `<path d="M${x} ${base} v-${h} l${w/2} -${40 + rnd()*15} l${w/2} ${40 + rnd()*15} v${h} z" fill="#7a4f37"/>`;
+  }
+  // tree blobs
+  for (let x = 0; x < 2400; x += 90 + rnd() * 80) {
+    const r = 40 + rnd() * 35, y = 455 - rnd() * 40;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#6a4330"/>`;
+    s += `<circle cx="${x + r*0.7}" cy="${y + 12}" r="${r*0.75}" fill="#6a4330"/>`;
+  }
+  s += `<rect x="-50" y="470" width="2600" height="80" fill="#6a4330"/>`;
+  $('#far').innerHTML = s;
+}
+
+/* ---------- Houses ---------- */
+function house(o) {
+  const { cx, w = 270, top = 320, color, roof, trim = '#efe3c8', lit = [], door = '#6b2f22', shutter = '#4a3326' } = o;
+  const L = cx - w / 2, R = cx + w / 2, base = 540;
+  const win = (x, y, ww, hh, on, id = '') =>
+    `<g ${id ? `id="${id}"` : ''}>
+       <rect class="${on ? 'litwin' : ''}" x="${x}" y="${y}" width="${ww}" height="${hh}" fill="${on ? '#f3d27a' : '#3b3a45'}" stroke="${INK}" stroke-width="4"/>
+       <path d="M${x + ww/2} ${y} v${hh} M${x} ${y + hh/2} h${ww}" stroke="${trim}" stroke-width="4"/>
+       <rect x="${x - 14}" y="${y - 2}" width="12" height="${hh + 4}" fill="${shutter}" stroke="${INK}" stroke-width="3"/>
+       <rect x="${x + ww + 2}" y="${y - 2}" width="12" height="${hh + 4}" fill="${shutter}" stroke="${INK}" stroke-width="3"/>
+     </g>`;
+  return `
+  <g>
+    <rect x="${R - 70}" y="${top - 95}" width="26" height="60" fill="#5b3a2c" stroke="${INK}" stroke-width="4"/>
+    <rect x="${L}" y="${top}" width="${w}" height="${base - top}" fill="${color}" stroke="${INK}" stroke-width="4"/>
+    <path d="M${L} ${top + 70} h${w} M${L} ${top + 140} h${w}" stroke="rgba(0,0,0,.12)" stroke-width="3"/>
+    <path d="M${L - 22} ${top + 4} L${cx} ${top - 105} L${R + 22} ${top + 4} Z" fill="${roof}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    ${win(L + 34, top + 24, 60, 56, lit.includes(0), o.winId0 || '')}
+    ${win(R - 94, top + 24, 60, 56, lit.includes(1))}
+    ${win(L + 34, top + 118, 60, 66, lit.includes(2))}
+    ${win(R - 94, top + 118, 60, 66, lit.includes(3))}
+    <rect x="${cx - 27}" y="${base - 90}" width="54" height="90" fill="${door}" stroke="${INK}" stroke-width="4"/>
+    <circle cx="${cx + 15}" cy="${base - 45}" r="4" fill="#e6c25a" stroke="${INK}" stroke-width="2"/>
+    <rect x="${cx - 40}" y="${base - 6}" width="80" height="10" fill="#b5a58a" stroke="${INK}" stroke-width="3"/>
+    <ellipse cx="${L + 20}" cy="${base - 8}" rx="34" ry="22" fill="#55602c" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="${R - 20}" cy="${base - 8}" rx="34" ry="22" fill="#55602c" stroke="${INK}" stroke-width="4"/>
+  </g>`;
+}
+
+function mailbox(x, id = '') {
+  return `<g ${id ? `id="${id}"` : ''}>
+    <rect x="${x - 4}" y="520" width="8" height="58" fill="#6b4a33" stroke="${INK}" stroke-width="3"/>
+    <path d="M${x - 24} 528 v-22 q0 -16 24 -16 q24 0 24 16 v22 z" fill="#8c8f94" stroke="${INK}" stroke-width="4"/>
+    <g class="flag"><rect x="${x + 22}" y="510" width="5" height="22" fill="#c0392b" stroke="${INK}" stroke-width="2"/></g>
+  </g>`;
+}
+
+function tree(x) {
+  return `<g>
+    <path d="M${x - 9} 555 L${x - 6} 420 L${x + 6} 420 L${x + 9} 555 Z" fill="#5b3a2c" stroke="${INK}" stroke-width="4"/>
+    <circle cx="${x - 30}" cy="400" r="44" fill="#6f7a35" stroke="${INK}" stroke-width="4"/>
+    <circle cx="${x + 28}" cy="392" r="48" fill="#6f7a35" stroke="${INK}" stroke-width="4"/>
+    <circle cx="${x}" cy="356" r="50" fill="#7c8a3c" stroke="${INK}" stroke-width="4"/>
+  </g>`;
+}
+
+function pole(x) {
+  return `<g>
+    <rect x="${x - 7}" y="150" width="14" height="425" fill="#4d3325" stroke="${INK}" stroke-width="3"/>
+    <rect x="${x - 50}" y="175" width="100" height="10" fill="#4d3325" stroke="${INK}" stroke-width="3"/>
+  </g>`;
+}
+
+function buildWorld() {
+  const W = 4200;
+  let s = '';
+  // power lines behind everything in world
+  const poles = [150, 1050, 1950, 2850 - 400, 3700];
+  // lawn, sidewalk, street
+  s += `<rect x="-50" y="538" width="${W}" height="42" fill="#7a8a3a" stroke="${INK}" stroke-width="4"/>`;
+  s += `<rect x="-50" y="578" width="${W}" height="56" fill="#c7b392" stroke="${INK}" stroke-width="4"/>`;
+  for (let x = 0; x < W; x += 70) s += `<path d="M${x} 580 l-10 52" stroke="#9c8a6c" stroke-width="3"/>`;
+  s += `<rect x="-50" y="632" width="${W}" height="16" fill="#a8977a" stroke="${INK}" stroke-width="4"/>`;
+  s += `<rect x="-50" y="646" width="${W}" height="80" fill="#4b3d35"/>`;
+  for (let x = 20; x < W; x += 160) s += `<rect x="${x}" y="688" width="70" height="8" fill="#d9b85c"/>`;
+
+  // neighbours
+  const palette = [
+    { color: '#c98f5a', roof: '#5b2f25' }, { color: '#9fb0a4', roof: '#3f3a4a' },
+    { color: '#d8c38f', roof: '#6b3a2a' }, { color: '#b8826e', roof: '#3a2b26' },
+    { color: '#a7a37a', roof: '#4b2f2a' }, { color: '#cf9e7d', roof: '#3f3a4a' },
+  ];
+  const centers = [620, 1020, 1420, 1820, 2220, 2620];
+  centers.forEach((cx, i) => {
+    const p = palette[i % palette.length];
+    const lit = [0, 1, 2, 3].filter(() => rnd() > 0.45);
+    s += house({ cx, w: 250 + (i % 2) * 30, top: 320 + (i % 3) * 12, ...p, lit });
+    s += mailbox(cx - 140);
+  });
+  // Mrs. Dobbs' plastic flowers (house at 1420)
+  for (let i = 0; i < 7; i++) {
+    const fx = 1330 + i * 26;
+    s += `<path d="M${fx} 560 v-18" stroke="#2f5a2a" stroke-width="3"/><circle cx="${fx}" cy="540" r="7" fill="${['#e2557a','#f1d36b','#7fb3e0'][i%3]}" stroke="${INK}" stroke-width="2"/>`;
+  }
+  s += tree(820) + tree(1620) + tree(2420);
+
+  // ---- Number 13 ----
+  s += `<rect x="2840" y="540" width="320" height="38" fill="#8d8676" stroke="${INK}" stroke-width="4"/>`;
+  s += `<path d="M2850 548 l6 -4 M2900 556 l5 -5 M2990 550 l6 -4 M3070 558 l5 -4 M3120 548 l6 -5" stroke="#6b6559" stroke-width="3"/>`;
+  s += `<g id="h13">${house({ cx: 3000, w: 300, top: 300, color: '#7d8a6e', roof: '#3e3a33', trim: '#cfc8b2', door: '#2f2a26', shutter: '#3a3a30', lit: [], winId0: 'spookyWin' })}</g>`;
+  // crooked shutter & house number
+  s += `<rect x="3132" y="410" width="12" height="70" fill="#3a3a30" stroke="${INK}" stroke-width="3" transform="rotate(14 3138 410)"/>`;
+  s += `<rect x="2955" y="430" width="34" height="20" fill="#e8e1cf" stroke="${INK}" stroke-width="3"/><text x="2972" y="446" font-family="Caveat, cursive" font-weight="700" font-size="18" text-anchor="middle" fill="${INK}">13</text>`;
+  // window glow + silhouette (hidden until the strange thing)
+  s += `<g id="weird" opacity="0">
+    <ellipse cx="2914" cy="352" rx="90" ry="80" fill="url(#glow)"/>
+    <rect x="2884" y="324" width="60" height="56" fill="#b6ff8a" stroke="${INK}" stroke-width="4"/>
+    <g id="figure" fill="#141010">
+      <circle cx="2914" cy="348" r="11"/>
+      <path d="M2896 380 q0 -22 18 -22 q18 0 18 22 z"/>
+      <g id="waveArm"><rect x="2928" y="340" width="6" height="22" rx="3" transform="rotate(20 2931 362)"/></g>
+    </g>
+    <path d="M2914 324 v56 M2884 352 h60" stroke="#cfc8b2" stroke-width="4" opacity=".8"/>
+  </g>`;
+  s += mailbox(2860, 'mb13');
+  // gnome (faces the street at first)
+  s += `<g id="gnome" transform="translate(3105 572)">
+    <g id="gnomeBody">
+      <ellipse cx="0" cy="-2" rx="16" ry="5" fill="#5a5448"/>
+      <path d="M-13 0 q0 -26 13 -26 q13 0 13 26 z" fill="#3c6fa0" stroke="${INK}" stroke-width="3"/>
+      <circle cx="0" cy="-32" r="9" fill="#f0c9a0" stroke="${INK}" stroke-width="3"/>
+      <path d="M-9 -30 q9 16 18 0 q-2 10 -9 14 q-7 -4 -9 -14z" fill="#f4f0e6" stroke="${INK}" stroke-width="2"/>
+      <path d="M-11 -36 L2 -66 L11 -36 Z" fill="#c0392b" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      <circle id="gnomeEye" cx="-4" cy="-34" r="1.8" fill="${INK}"/>
+    </g>
+  </g>`;
+  // neighbours on the far side
+  s += house({ cx: 3420, w: 260, top: 325, color: '#c4a06a', roof: '#4b2f2a', lit: [1, 2] });
+  s += house({ cx: 3820, w: 270, top: 315, color: '#a9907e', roof: '#3a2b26', lit: [0, 3] });
+  s += tree(3220);
+
+  // poles + wires
+  poles.forEach(x => s += pole(x));
+  let wire = '';
+  for (let i = 0; i < poles.length - 1; i++) {
+    const a = poles[i], b = poles[i + 1], m = (a + b) / 2;
+    wire += `M${a - 45} 178 Q${m} 230 ${b - 45} 178 M${a + 45} 178 Q${m} 236 ${b + 45} 178 `;
+  }
+  s += `<path d="${wire}" fill="none" stroke="${INK}" stroke-width="2.5"/>`;
+
+  // hotspots (enabled later)
+  const hot = (id, cx, cy, r, label) =>
+    `<g class="hot" data-id="${id}" aria-label="${label}">
+       <circle class="ring" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#f1d36b" stroke-width="4" stroke-dasharray="10 8"/>
+       <circle cx="${cx}" cy="${cy}" r="${r}" fill="transparent"/>
+     </g>`;
+  s += `<g id="hotspots" style="pointer-events:none">
+    ${hot('mailbox', 2860, 515, 44, 'mailbox')}
+    ${hot('window', 2914, 352, 52, 'upstairs window')}
+    ${hot('door', 3000, 495, 58, 'front door')}
+    ${hot('gnome', 3105, 545, 44, 'garden gnome')}
+  </g>`;
+
+  $('#world').innerHTML = s;
+}
+
+/* ---------- Mavis (original character) ---------- */
+function buildGirl() {
+  const SKIN = '#f0c39b', HAIR = '#2b1d1a';
+  const leg = id => `<g id="${id}">
+      <rect x="-7" y="-98" width="14" height="60" fill="${SKIN}" stroke="${INK}" stroke-width="3.5"/>
+      <rect x="-7" y="-42" width="14" height="28" fill="#f4f0e6" stroke="${INK}" stroke-width="3.5"/>
+      <path d="M-10 -16 h18 q12 0 12 9 v7 h-30 z" fill="#c0392b" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M-10 -3 h30" stroke="#f4f0e6" stroke-width="3"/>
+    </g>`;
+  $('#girl').innerHTML = `
+    <ellipse cx="4" cy="2" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
+    <g id="bob">
+      <g id="legBack" opacity=".92">${leg('lb')}</g>
+      <g id="legFront">${leg('lf')}</g>
+      <!-- skirt -->
+      <path d="M-28 -140 L30 -140 L42 -92 L-40 -92 Z" fill="#7a4a2a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M-14 -138 l-6 44 M0 -138 v44 M14 -138 l6 44" stroke="#5e3820" stroke-width="2.5"/>
+      <!-- back arm -->
+      <path d="M-22 -198 q-14 30 -6 58" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/>
+      <path d="M-22 -198 q-14 30 -6 58" fill="none" stroke="#c99430" stroke-width="10" stroke-linecap="round"/>
+      <!-- torso: striped shirt under mustard cardigan -->
+      <path d="M-28 -206 Q-33 -172 -30 -138 L31 -138 Q34 -172 29 -206 Q0 -216 -28 -206 Z" fill="#d9a536" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M-7 -209 L7 -209 L9 -139 L-9 -139 Z" fill="#ece4cf" stroke="${INK}" stroke-width="3"/>
+      <path d="M-7 -196 h14 M-8 -184 h16 M-8 -172 h16 M-8 -160 h17 M-9 -148 h18" stroke="#2f6f6a" stroke-width="4"/>
+      <circle cx="-14" cy="-178" r="2.5" fill="${INK}"/><circle cx="-14" cy="-160" r="2.5" fill="${INK}"/>
+      <!-- book stack hugged to chest -->
+      <g transform="rotate(-6 24 -165)">
+        <rect x="2" y="-158" width="48" height="17" fill="#2f6f6a" stroke="${INK}" stroke-width="3.5"/>
+        <rect x="-2" y="-176" width="52" height="18" fill="#a8322d" stroke="${INK}" stroke-width="3.5"/>
+        <rect x="5" y="-191" width="42" height="15" fill="#e1c16e" stroke="${INK}" stroke-width="3.5"/>
+        <path d="M8 -150 h20 M4 -167 h28 M10 -184 h18" stroke="rgba(255,255,255,.6)" stroke-width="2.5"/>
+      </g>
+      <!-- front arm wrapping the books -->
+      <path d="M18 -200 Q24 -170 18 -152 Q34 -150 50 -160" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M18 -200 Q24 -170 18 -152 Q34 -150 50 -160" fill="none" stroke="#d9a536" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="52" cy="-161" r="7" fill="${SKIN}" stroke="${INK}" stroke-width="3"/>
+      <!-- neck & head -->
+      <rect x="-5" y="-224" width="12" height="18" fill="${SKIN}" stroke="${INK}" stroke-width="3"/>
+      <path d="M-34 -226 Q-42 -294 4 -294 Q48 -294 42 -226 Z" fill="${HAIR}" stroke="${INK}" stroke-width="4"/>
+      <ellipse cx="6" cy="-250" rx="26" ry="29" fill="${SKIN}" stroke="${INK}" stroke-width="4"/>
+      <path d="M-24 -256 Q-24 -288 6 -288 Q38 -288 36 -256 L28 -262 L20 -256 L12 -263 L4 -256 L-4 -262 L-12 -256 Z" fill="${HAIR}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+      <!-- freckles -->
+      <g fill="#c98a62"><circle cx="-8" cy="-236" r="1.6"/><circle cx="-4" cy="-233" r="1.6"/><circle cx="22" cy="-236" r="1.6"/><circle cx="26" cy="-233" r="1.6"/></g>
+      <!-- eyes (half-lidded by default) -->
+      <g id="eyes">
+        <circle cx="-4" cy="-245" r="3" fill="${INK}"/><circle cx="20" cy="-245" r="3" fill="${INK}"/>
+        <g id="lids" fill="#e6b28a">
+          <rect x="-12" y="-254" width="16" height="8"/><rect x="12" y="-254" width="16" height="8"/>
+        </g>
+        <path id="lidLines" d="M-11 -246 h14 M13 -246 h14" stroke="${INK}" stroke-width="2.5"/>
+      </g>
+      <!-- big square glasses -->
+      <rect x="-14" y="-256" width="22" height="20" rx="4" fill="rgba(255,255,255,.18)" stroke="${INK}" stroke-width="3.5"/>
+      <rect x="11" y="-256" width="22" height="20" rx="4" fill="rgba(255,255,255,.18)" stroke="${INK}" stroke-width="3.5"/>
+      <path d="M8 -248 h3 M-14 -250 l-12 -3 M33 -250 l6 -2" stroke="${INK}" stroke-width="3"/>
+      <path d="M8 -236 q2 4 -2 6" fill="none" stroke="${INK}" stroke-width="2"/>
+      <path id="mouth" d="M2 -229 q5 1 11 -1" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/>
+    </g>`;
+}
+
+/* ---------- Walking & camera ---------- */
+const state = { offset: 0, target: 0, speed: 150, walking: false, phase: 0, onArrive: null };
+function walkTo(target, speed = 150) {
+  state.target = target; state.speed = speed; state.walking = true;
+  return new Promise(r => state.onArrive = r);
+}
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (state.walking) {
+    state.offset = Math.min(state.target, state.offset + state.speed * dt);
+    state.phase += dt * 7.5;
+    if (state.offset >= state.target) {
+      state.walking = false;
+      state.onArrive && state.onArrive();
+    }
+  } else {
+    state.phase = state.phase * 0.85; // settle legs
+  }
+  const sw = Math.sin(state.phase) * (state.walking ? 20 : 0);
+  $('#legFront').setAttribute('transform', `rotate(${sw} 0 -98) translate(6 0)`);
+  $('#legBack').setAttribute('transform', `rotate(${-sw} 0 -98) translate(-8 0)`);
+  const bob = state.walking ? -Math.abs(Math.sin(state.phase)) * 4 : 0;
+  $('#bob').setAttribute('transform', `translate(0 ${bob})`);
+  $('#world').setAttribute('transform', `translate(${-state.offset} 0)`);
+  $('#far').setAttribute('transform', `translate(${-state.offset * 0.3} 0)`);
+  requestAnimationFrame(frame);
+}
+
+// occasional blink
+setInterval(() => {
+  const lids = $('#lids'); if (!lids || surprised) return;
+  lids.setAttribute('transform', 'scale(1 1)');
+  lids.querySelectorAll('rect').forEach(r => r.setAttribute('height', 14));
+  setTimeout(() => lids.querySelectorAll('rect').forEach(r => r.setAttribute('height', 8)), 140);
+}, 3800);
+
+let surprised = false;
+function setSurprised(on) {
+  surprised = on;
+  $('#lids').style.display = on ? 'none' : '';
+  $('#lidLines').style.display = on ? 'none' : '';
+  $('#mouth').setAttribute('d', on ? 'M4 -230 q4 -5 8 0 q-4 5 -8 0' : 'M2 -229 q5 1 11 -1');
+}
+
+/* ---------- Sound (tiny Web Audio effects) ---------- */
+let voiceOn = true, actx = null;
+function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; }
+function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0) {
+  if (!voiceOn) return;
+  const a = audio(), o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, a.currentTime);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, a.currentTime + dur);
+  g.gain.setValueAtTime(vol, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+}
+const knock = () => tone(110, 0.18, 'triangle', 0.5, 0.5);
+const thunk = () => tone(220, 0.25, 'square', 0.12, 0.4);
+const hum = () => { tone(58, 2.2, 'sawtooth', 0.05, 1.03); tone(87, 2.2, 'sine', 0.06, 0.97); };
+const ding = () => { tone(880, 0.3, 'sine', 0.08); setTimeout(() => tone(1320, 0.4, 'sine', 0.06), 90); };
+
+/* ---------- Voice ---------- */
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  voice = vs.find(v => /female|samantha|zira|jenny|aria|serena|karen|moira|tessa/i.test(v.name)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text) {
+  if (!voiceOn || !('speechSynthesis' in window)) return Promise.resolve();
+  return new Promise(res => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/…/g, '...'));
+    if (voice) u.voice = voice;
+    u.rate = 0.92; u.pitch = 0.82; // dry, deadpan delivery
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    u.onend = fin; u.onerror = fin;
+    setTimeout(fin, text.length * 85 + 2500);
+    speechSynthesis.speak(u);
+  });
+}
+$('#voiceBtn').onclick = e => {
+  e.stopPropagation();
+  voiceOn = !voiceOn;
+  if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+  $('#voiceBtn').textContent = voiceOn ? '🔊 voice on' : '🔇 voice off';
+};
+
+/* ---------- Diary narration card ---------- */
+let skip = null;
+async function narrate(text, opts = {}) {
+  const card = $('#card'), out = $('#cardText');
+  card.classList.add('show');
+  out.innerHTML = opts.date ? `<span class="date">${opts.date}</span>` : '';
+  const span = document.createElement('span'); out.appendChild(span);
+  const spoken = speak(text);
+  let typed = false, advanced = false;
+  skip = () => { if (!typed) typed = 'now'; else advanced = true; };
+  for (let i = 0; i < text.length; i++) {
+    if (typed === 'now') break;
+    span.textContent = text.slice(0, i + 1);
+    await sleep(text[i] === '.' || text[i] === '…' ? 160 : 30);
+  }
+  span.textContent = text; typed = true;
+  const dwell = sleep(voiceOn ? 500 : 900 + text.length * 22);
+  await Promise.race([
+    Promise.all([spoken, dwell]),
+    new Promise(r => { const chk = setInterval(() => { if (advanced) { clearInterval(chk); r(); } }, 50); })
+  ]);
+  if (advanced && 'speechSynthesis' in window) speechSynthesis.cancel();
+  skip = null;
+}
+$('#card').onclick = () => skip && skip();
+
+/* ---------- Scribbles drawn on the screen ---------- */
+const scrib = $('#scribbles');
+function drawPath(d, color = '#f4ead2', width = 5, dur = 700) {
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', d); p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', color); p.setAttribute('stroke-width', width);
+  p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  scrib.appendChild(p);
+  const len = p.getTotalLength();
+  p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+  p.getBoundingClientRect();
+  p.style.transition = `stroke-dashoffset ${dur}ms ease-out`;
+  p.style.strokeDashoffset = 0;
+  return sleep(dur);
+}
+function scribbleCircle(cx, cy, rx, ry, color) {
+  // a loose, overlapping hand-drawn loop
+  let d = `M${cx + rx} ${cy}`;
+  for (let a = 0; a <= Math.PI * 2.25; a += 0.25) {
+    const k = 1 + (Math.sin(a * 3) * 0.06);
+    d += ` L${cx + Math.cos(a) * rx * k} ${cy + Math.sin(a) * ry * k}`;
+  }
+  return drawPath(d, color, 5, 800);
+}
+function scribbleArrow(x1, y1, x2, y2, color) {
+  const mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 60;
+  const ang = Math.atan2(y2 - my, x2 - mx);
+  const h1 = [x2 - 20 * Math.cos(ang - 0.5), y2 - 20 * Math.sin(ang - 0.5)];
+  const h2 = [x2 - 20 * Math.cos(ang + 0.5), y2 - 20 * Math.sin(ang + 0.5)];
+  return drawPath(`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${h1} L${x2} ${y2} L${h2}`, color, 5, 600);
+}
+function scribbleText(x, y, txt, color = '#f4ead2', size = 40, rot = -6) {
+  const t = document.createElementNS(NS, 'text');
+  t.setAttribute('x', x); t.setAttribute('y', y);
+  t.setAttribute('font-family', 'Caveat, cursive'); t.setAttribute('font-weight', '700');
+  t.setAttribute('font-size', size); t.setAttribute('fill', color);
+  t.setAttribute('transform', `rotate(${rot} ${x} ${y})`);
+  t.style.opacity = 0; t.style.transition = 'opacity .4s';
+  t.textContent = txt; scrib.appendChild(t);
+  requestAnimationFrame(() => t.style.opacity = 1);
+}
+const clearScribbles = () => scrib.innerHTML = '';
+const S = x => x - state.offset; // world x -> screen x
+
+/* ---------- The strange thing ---------- */
+async function strangeEvent() {
+  // the whole street flickers
+  const lit = [...document.querySelectorAll('.litwin')];
+  hum();
+  for (let i = 0; i < 6; i++) {
+    lit.forEach(w => w.setAttribute('fill', i % 2 ? '#f3d27a' : '#3b3a45'));
+    await sleep(110 + Math.random() * 120);
+  }
+  lit.forEach(w => w.setAttribute('fill', '#3b3a45'));
+  await sleep(500);
+  // window of number 13 glows green, a figure appears and waves
+  const weird = $('#weird');
+  weird.style.transition = 'opacity 1.2s'; weird.setAttribute('opacity', 1);
+  await sleep(1200);
+  setSurprised(true);
+  const arm = $('#waveArm');
+  for (let i = 0; i < 4; i++) {
+    arm.setAttribute('transform', `rotate(${i % 2 ? 25 : -25} 2931 362)`);
+    await sleep(260);
+  }
+  arm.setAttribute('transform', '');
+  scribbleText(S(2970), 300, '?!', '#f1d36b', 64, 10);
+}
+async function lightsOut() {
+  const weird = $('#weird');
+  weird.style.transition = 'opacity .08s'; weird.setAttribute('opacity', 0);
+  document.querySelectorAll('.litwin').forEach(w => w.setAttribute('fill', '#f3d27a'));
+  $('#scene').classList.add('shake'); setTimeout(() => $('#scene').classList.remove('shake'), 500);
+  await sleep(500);
+  $('#mb13 .flag').setAttribute('transform', 'rotate(-90 2884 530)'); thunk();
+  $('#gnomeBody').setAttribute('transform', 'scale(-1 1)'); // nobody saw that. probably.
+}
+
+/* ---------- Investigation ---------- */
+const clues = {
+  mailbox: async () => {
+    thunk();
+    await scribbleCircle(S(2860), 512, 48, 40);
+    await narrate("The flag's up. There's a letter inside. Addressed to me. In my handwriting.");
+    scribbleArrow(S(2800), 420, S(2850), 490, '#f1d36b');
+    scribbleText(S(2700), 410, 'postmarked TOMORROW', '#f1d36b', 34, -4);
+    await narrate("Postmarked tomorrow. I don't even have stamps.");
+  },
+  window: async () => {
+    await scribbleCircle(S(2914), 352, 56, 50);
+    await narrate("The curtains are closed now. There's a handprint on the glass.");
+    scribbleText(S(2950), 280, 'from the INSIDE', '#f1d36b', 34, 6);
+    await narrate("It's on the inside. And it's about my size.");
+  },
+  door: async () => {
+    await scribbleCircle(S(3000), 495, 50, 62);
+    await narrate("I knocked. Twice. Very politely, for the record.");
+    knock(); await sleep(260); knock(); await sleep(900);
+    knock(); await sleep(300); knock(); await sleep(300); knock();
+    scribbleText(S(3050), 430, 'knock knock knock', '#f4ead2', 30, 8);
+    await narrate("Something knocked back. Three times. Then a library card slid out under the door. Mine. I lost it in sixth grade.");
+  },
+  gnome: async () => {
+    await scribbleCircle(S(3105), 545, 40, 46);
+    await narrate("This gnome was facing the street when I got here.");
+    scribbleArrow(S(3180), 470, S(3120), 520, '#f1d36b');
+    scribbleText(S(3150), 450, 'moved!!', '#f1d36b', 38, 8);
+    await narrate("Now it's facing me. Cool. Cool cool cool.");
+  },
+};
+let found = 0, busy = false;
+function enableInvestigation() {
+  $('#hotspots').style.pointerEvents = 'auto';
+  $('#scene').classList.add('investigate');
+  $('#hint').classList.add('show');
+  document.querySelectorAll('.hot').forEach(h => {
+    h.onclick = async () => {
+      if (busy || h.classList.contains('done')) return;
+      busy = true; h.classList.add('done');
+      $('#hint').classList.remove('show');
+      clearScribbles();
+      await clues[h.dataset.id]();
+      found++; ding();
+      $('#hint').textContent = `Click things to investigate (${found}/4)`;
+      busy = false;
+      if (found === 4) finale(); else $('#hint').classList.add('show');
+    };
+  });
+}
+
+async function finale() {
+  $('#scene').classList.remove('investigate');
+  $('#hotspots').style.pointerEvents = 'none';
+  await sleep(600); clearScribbles(); setSurprised(false);
+  await narrate("A letter from tomorrow. A gnome with opinions. A handprint my size.");
+  await narrate("I should go home. I should definitely go home.");
+  await sleep(500);
+  // one last look: the window glows again
+  $('#weird').style.transition = 'opacity .6s'; $('#weird').setAttribute('opacity', 1); hum();
+  setSurprised(true);
+  await narrate("…I'm coming back tomorrow.");
+  $('#card').classList.remove('show');
+  await sleep(900);
+  $('#end').classList.remove('hidden');
+}
+
+/* ---------- Story ---------- */
+async function story() {
+  await sleep(600);
+  const arrive = walkTo(2240, 150);
+  await narrate("Dear Diary. Day 41 of being the only person on Maple Court who reads for fun.", { date: 'Tuesday, October 14' });
+  await narrate("I walk home the long way. Fewer people. More trees. Trees never ask what I'm reading.");
+  await narrate("Mrs. Dobbs is watering her plastic flowers again. That's commitment. I respect it.");
+  await arrive;
+  await narrate("And then there's number 13.");
+  await scribbleCircle(S(3000), 560, 175, 26, '#f1d36b');
+  await narrate("Nobody has lived here since before I was born. The grass isn't dead. It just… never grows.");
+  clearScribbles();
+  await sleep(400);
+  await strangeEvent();
+  await narrate("The window just waved at me.");
+  await narrate("Correction. Something IN the window just waved at me.");
+  await lightsOut();
+  clearScribbles(); setSurprised(false);
+  await narrate("A normal person would keep walking.");
+  await narrate("Good thing I've never been accused of being normal.");
+  $('#card').classList.remove('show');
+  enableInvestigation();
+}
+
+/* ---------- Boot ---------- */
+function reset() {
+  seed = 7; found = 0; busy = false; state.offset = 0; state.walking = false;
+  buildFar(); buildWorld(); buildGirl(); clearScribbles(); setSurprised(false);
+  $('#hint').textContent = 'Click things to investigate (0/4)';
+  $('#hint').classList.remove('show');
+  $('#scene').classList.remove('investigate');
+}
+reset();
+requestAnimationFrame(frame);
+
+$('#startBtn').onclick = () => {
+  if (voiceOn) audio().resume();
+  $('#title').classList.add('hidden');
+  story();
+};
+$('#againBtn').onclick = () => {
+  $('#end').classList.add('hidden');
+  reset();
+  story();
+};
+</script>
+</body>
+</html>
