@@ -36,6 +36,12 @@ const TUFTS = [];
   for (let x = -200; x < 2500; x += 9 + r() * 22) TUFTS.push([x, YH + 8 + r() * (YS - YH - 12), r() < 0.5 ? 2 : 3, Math.floor(r() * 1e5)]);
 }
 
+const LEAVES = [];
+{
+  const r = mulberry(88);
+  for (let i = 0; i < 11; i++) LEAVES.push({ x: r() * 2000, y: -210 + r() * 205, sp: 16 + r() * 26, w: 0.9 + r() * 1.4, rot: 1.5 + r() * 3, ph: r() * 9, seed: 950 + i, col: [COL.toby, COL.gold, COL.toby, COL.green][i % 4] });
+}
+
 const G = {
   mode: 'title', // title | story | investigate | end
   t: 0,
@@ -108,7 +114,7 @@ function drawHouse(h, i) {
       r = rect(wx, wy, 42, 48);
     const weird = dark && k === 0 && G.weird > 0.01;
     if (on) {
-      Pen.glow(wx + 21, wy + 24, 70, 62, 0.2, COL.warm);
+      Pen.glow(wx + 21, wy + 24, 70, 62, 0.19 + 0.04 * Math.sin(G.t * 1.1 + s + k * 2), COL.warm);
       Pen.fill(r, 'rgb(226,184,118)', 0.9);
       Pen.hatch(r, { gap: 6, slant: 0.5, w: 1.1, col: COL.gold, seed: s + 70 + k * 5, al: 0.5 });
     } else Pen.fill(r, COL.dark, 0.55);
@@ -159,10 +165,11 @@ function drawTree(x, i) {
   pencil([x - 7, YH + 14, x - 4, YH - 80], s + 1, { w: 1.5 });
   pencil([x + 8, YH + 14, x + 5, YH - 80], s + 2, { w: 1.5 });
   Pen.hatch(trunk, { gap: 5, slant: 0.4, w: 0.9, kind: 'pencil', seed: s + 3, al: 0.5 });
-  const top = Pen.oval(x, YH - 128, 56, 54, 18, s + 4, 0.16);
+  const sw = Math.sin(G.windT * 0.8 + i * 1.7) * 2.4;
+  const top = Pen.oval(x + sw, YH - 128, 56, 54, 18, s + 4, 0.16);
   Pen.shape(top, { fill: COL.shade2, w: 2.2, col: COL.pencil, seed: s + 5 });
   [[-20, -6, 16], [12, -14, 18], [-4, 14, 15], [24, 10, 12]].forEach(([dx, dy, r], k) =>
-    pencil(Pen.arc(x + dx, YH - 128 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
+    pencil(Pen.arc(x + sw * 1.3 + dx, YH - 128 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
   );
 }
 
@@ -241,9 +248,9 @@ function limb(js, ws) {
 const MS = 0.43; // her scale on the street
 function drawMavis(x) {
   const c = ctx,
-    walk = G.walking ? 1 : 0,
+    walk = G.gait,
     ph = G.phase,
-    bob = walk ? -Math.abs(Math.sin(ph)) * 5 : Math.sin(G.t * 1.6) * 1.2;
+    bob = -Math.abs(Math.sin(ph)) * 5 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // steps, or breathing when she stands
   const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 4.1, j: 0.7, seed }, o));
   const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.dark, w: 4.4, j: 0.7, seed }, o));
   const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.7, gap: 11, w: 2.4, col, seed }, o));
@@ -255,7 +262,7 @@ function drawMavis(x) {
   c.globalAlpha = 0.22;
   c.fillStyle = COL.dark;
   c.beginPath();
-  c.ellipse(6, 6, 58, 10, 0, 0, TAU);
+  c.ellipse(-46, 8, 104, 9, 0, 0, TAU); // the low sun throws her shadow long behind her
   c.fill();
   c.globalAlpha = 1;
 
@@ -264,7 +271,7 @@ function drawMavis(x) {
     const s = 300 + i * 20,
       p = ph + i * Math.PI,
       a1 = Math.sin(p) * 0.42 * walk, // thigh swing
-      bend = walk ? Math.max(0, Math.sin(p + 1.9)) * 0.85 : 0, // shin folds back as the foot lifts
+      bend = Math.max(0, Math.sin(p + 1.9)) * 0.85 * walk, // shin folds back as the foot lifts
       hx = i ? 7 : -7,
       hy = -134 + bob,
       kx = hx + Math.sin(a1) * 62,
@@ -291,12 +298,21 @@ function drawMavis(x) {
   }
 
   c.translate(0, bob);
-  // skirt with pleats
+  // she leans into the walk a little and sways with each step
+  c.translate(0, -134);
+  c.rotate(0.045 * walk + Math.sin(ph) * 0.018 * walk + Math.sin(G.t * 0.9) * 0.006);
+  c.translate(0, 134);
+  // skirt with pleats, swinging a beat behind her legs
+  c.save();
+  c.translate(0, -184);
+  c.rotate(Math.sin(ph + 0.7) * 0.05 * walk + Math.sin(G.windT * 1.3) * 0.014);
+  c.translate(0, 184);
   const skirt = 'M-22 -184 C-26 -166 -33 -146 -40 -126 C-20 -119 20 -119 40 -127 C34 -147 28 -166 25 -184 C8 -188 -8 -188 -22 -184 Z';
   body(skirt, 340);
   hatch(skirt, COL.blue, 341, { slant: 0.18, gap: 9 });
   ink('M-8 -184 C-11 -166 -15 -146 -17 -124', 342, { w: 2.0, al: 0.8 });
   ink('M8 -185 C10 -166 13 -146 15 -123', 343, { w: 2.0, al: 0.8 });
+  c.restore();
   // back arm, half hidden
   const armB = limb([[-20, -232], [-27, -208], [-18, -196], [10, -199]], [15, 14, 13, 12]);
   body(armB, 345, { w: 3.4 });
@@ -330,10 +346,18 @@ function drawMavis(x) {
   ink('M51 -221 C55 -219 56 -215 54 -211', 373, { w: 1.8 });
   // neck
   body('M-1 -258 C-1 -250 -2 -246 -3 -238 L10 -238 C9 -246 9 -252 10 -258 Z', 375, { w: 3.1 });
+  // her head follows a moment after her body, and tips as she looks about
+  c.translate(4, -250);
+  c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
+  c.translate(-4, 250 + Math.sin(ph * 2 - 0.9) * 1.6 * walk);
+  const hb = -Math.cos(ph * 2 - 1.3) * 2.4 * walk + Math.sin(G.windT * 1.7) * 0.9; // hair bounces, and lifts in the breeze
   // hair behind the face: a bob that curls under
   const hairB = 'M-34 -256 C-46 -296 -40 -342 2 -348 C38 -352 50 -326 42 -296 L26 -296 L-14 -262 C-18 -254 -26 -250 -34 -256 Z';
+  c.save();
+  c.translate(-hb * 0.5, hb);
   body(hairB, 380);
   hatch(hairB, COL.toby, 381, { slant: -0.35, al: 0.85 });
+  c.restore();
   // face in three-quarter view: brow, nose, lips, chin
   body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 30 -266 C33 -273 33 -280 34 -284 C40 -286 41 -292 35 -295 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383);
   ink('M-15 -294 C-22 -296 -24 -284 -17 -281', 384, { w: 2.4 }); // ear
@@ -355,7 +379,7 @@ function drawMavis(x) {
     Pen.dot(ex, ey, G.surprised ? er + 1 : er, COL.chalk);
     c.fillStyle = COL.dark;
     c.beginPath();
-    c.arc(ex + 2, ey + (G.surprised ? 0 : 1), 2.8, 0, TAU);
+    c.arc(ex + 2 + G.look, ey + (G.surprised ? 0 : 1), 2.8, 0, TAU);
     c.fill();
     if (!G.surprised) {
       c.fillRect(ex - 9, ey - 9, 18, 7.5); // heavy, unimpressed lids
@@ -431,7 +455,14 @@ function draw() {
   // low sun, far off
   world(0.12);
   const sunX = W / K * 0.72 + left * 0.12 + 40;
-  Pen.glow(sunX, -150, 150, 150, 0.16, COL.warm);
+  Pen.glow(sunX, -150, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
+  // two birds, a long way off
+  for (let b = 0; b < 2; b++) {
+    const bx = sunX - 190 + ((G.t * (7 + b * 3) + b * 150) % 420),
+      by = -215 + b * 26 + Math.sin(G.t * 0.7 + b) * 5,
+      fl = Math.sin(G.t * 7 + b * 2) * 4;
+    pencil([bx - 7, by - fl, bx, by, bx + 7, by - fl], 45 + b, { w: 1.2, al: 0.8 });
+  }
   pencil(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
   Pen.hatch(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
   // far rooftops and trees, faint
@@ -457,7 +488,7 @@ function draw() {
         const pts = [];
         for (let q = 0; q <= 12; q++) {
           const t = q / 12;
-          pts.push(lerp(x, b, t) + (k ? 16 : -16), -252 + Math.sin(t * Math.PI) * (20 + k * 4));
+          pts.push(lerp(x, b, t) + (k ? 16 : -16), -252 + Math.sin(t * Math.PI) * (20 + k * 4 + Math.sin(G.windT * 0.9 + i + k) * 2.2));
         }
         pencil(pts, 5100 + i * 3 + k, { w: 0.9, al: 0.7 });
       }
@@ -475,7 +506,7 @@ function draw() {
     if (!vis(tx, 6)) continue;
     const dead = Math.abs(tx - X13) < 150;
     if (dead && sd % 3) continue;
-    for (let k = 0; k < n; k++) Pen.line([tx + k * 2.4, ty, tx + k * 2.4 + (k - 1) * 0.8, ty - 5 - (k % 2) * 2], { w: 1.1, col: dead ? COL.pencil : COL.green, seed: sd + k, al: dead ? 0.5 : 0.85, still: true });
+    for (let k = 0; k < n; k++) Pen.line([tx + k * 2.4, ty, tx + k * 2.4 + (k - 1) * 0.8 + Math.sin(G.windT * 1.9 + tx * 0.06) * 1.4, ty - 5 - (k % 2) * 2], { w: 1.1, col: dead ? COL.pencil : COL.green, seed: sd + k, al: dead ? 0.5 : 0.85, still: true });
   }
   HOUSES.forEach((h, i) => !h.n13 && vis(h.x - 150, 20) && drawMailbox(h.x - 150, 7000 + i * 5, 0));
   if (vis(X13, 200)) {
@@ -493,6 +524,13 @@ function draw() {
   pencil([L, YC + 7, R, YC + 7.4], 6102, { w: 1, al: 0.6, still: true });
 
   drawMavis(G.mx);
+  const span = W / K + 60;
+  for (const l of LEAVES) {
+    const lx = left - 30 + ((((l.x - G.windT * l.sp - left) % span) + span) % span),
+      ly = l.y + Math.sin(G.windT * l.w + l.ph) * 16 + Math.sin(G.windT * 0.31 + l.ph) * 22,
+      a = G.windT * l.rot + l.ph;
+    Pen.line([lx - Math.cos(a) * 3.2, ly - Math.sin(a) * 2.2, lx + Math.cos(a) * 3.2, ly + Math.sin(a) * 2.2], { w: 2.2, col: l.col, seed: l.seed, al: 0.9 });
+  }
   drawNotes();
   // things you can look at
   if (G.mode === 'investigate' && !G.busy)
@@ -536,16 +574,30 @@ function frame(ts) {
   last = ts;
   G.t += dt;
   if (G.walking) {
-    G.mx = Math.min(G.target, G.mx + 118 * dt);
-    G.phase += dt * 8.2;
+    // an unhurried walk: eases up to speed, slows into her last few steps
+    G.v = approach(G.v, G.target - G.mx < 45 ? 24 : 62, dt * 60);
+    G.mx = Math.min(G.target, G.mx + G.v * dt);
+    const p0 = G.phase;
+    G.phase += G.v * dt * 0.075; // matched to her stride so her feet don't slide
+    if (Math.floor(p0 / Math.PI) !== Math.floor(G.phase / Math.PI)) footstep();
     if (G.mx >= G.target) {
       G.walking = false;
-      G.phase = 0;
+      G.v = 0;
       G.onArrive && G.onArrive();
     }
   }
+  G.gait = approach(G.gait, G.walking ? 1 : 0, dt * 2.4);
+  G.wind = approach(G.wind, G.windTo, dt * 0.9);
+  G.windT += dt * G.wind;
+  G.lookT -= dt;
+  if (G.lookT < 0) {
+    G.lookT = 1.4 + Math.random() * 3;
+    G.lookTo = G.camTo != null ? [2.6, 2.6, 0.5][Math.floor(Math.random() * 3)] : [-2.4, 0, 0, 2.4][Math.floor(Math.random() * 4)];
+  }
+  G.look = approach(G.look, G.lookTo, dt * 18);
+  if (ambGain) ambGain.gain.value = voiceOn && G.mode !== 'title' ? 0.008 + 0.03 * G.wind * (0.6 + 0.4 * Math.sin(G.t * 0.5)) : 0;
   const want = G.camTo != null ? G.camTo : G.mx + (W / K) * 0.16;
-  G.cam += (want - G.cam) * Math.min(1, dt * (G.camTo != null ? 2.2 : 8));
+  G.cam += (want - G.cam) * Math.min(1, dt * (G.camTo != null ? 1.6 : 3.2));
   G.weird = approach(G.weird, G.weirdTo, dt * (G.weirdTo ? 1.2 : 12));
   G.wave += dt * 14;
   G.shake = Math.max(0, G.shake - dt * 2.4);
@@ -576,6 +628,32 @@ function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0) {
     o.connect(g).connect(a.destination);
     o.start();
     o.stop(a.currentTime + dur);
+  } catch (e) {}
+}
+const footstep = () => tone(84 + Math.random() * 24, 0.07, 'triangle', 0.06, 0.55);
+// a low breeze under everything, and the odd cricket
+let ambGain = null;
+function startAmbience() {
+  if (ambGain) return;
+  try {
+    const a = audio(),
+      buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate),
+      d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(),
+      lp = a.createBiquadFilter();
+    src.buffer = buf;
+    src.loop = true;
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    ambGain = a.createGain();
+    ambGain.gain.value = 0;
+    src.connect(lp).connect(ambGain).connect(a.destination);
+    src.start();
+    setInterval(() => {
+      if (G.mode === 'title' || G.wind < 0.5 || Math.random() < 0.4) return;
+      for (let i = 0; i < 3; i++) setTimeout(() => tone(4100 + Math.random() * 200, 0.035, 'sine', 0.012), i * 70);
+    }, 2300);
   } catch (e) {}
 }
 const knock = () => tone(110, 0.18, 'triangle', 0.5, 0.5);
@@ -693,6 +771,7 @@ async function finale() {
   G.surprised = false;
   await say('A letter from tomorrow. A gnome with opinions. A handprint my size.');
   await say('I should go home. I should definitely go home.');
+  G.windTo = 0;
   G.weirdTo = 1;
   hum();
   G.surprised = true;
@@ -716,7 +795,9 @@ async function story() {
   await note({ kind: 'circle', x: X13, y: YH + 22, rx: 140, ry: 16 });
   await say("Nobody has lived here since before I was born. The grass isn't dead. It just… never grows.");
   G.notes = [];
-  // the strange thing
+  // the strange thing: the breeze drops first
+  G.windTo = 0;
+  await sleep(900);
   hum();
   for (let i = 0; i < 6; i++) ((G.flick = i % 2 === 0), await sleep(90 + Math.random() * 90));
   G.flick = true;
@@ -730,6 +811,7 @@ async function story() {
   G.weirdTo = 0;
   G.flick = false;
   G.shake = 1;
+  G.windTo = 1;
   await sleep(400);
   thunk();
   for (let i = 0; i <= 8; i++) ((G.flagUp = i / 8), await sleep(16));
@@ -742,13 +824,14 @@ async function story() {
   G.hint = 'tap the circles (0/4)';
 }
 function reset() {
-  Object.assign(G, { mx: 60, target: 60, walking: false, phase: 0, camTo: null, text: null, notes: [], flick: false, weird: 0, weirdTo: 0, flagUp: 0, gnomeFlip: false, surprised: false, shake: 0, found: {}, busy: false, hint: '' });
+  Object.assign(G, { mx: 420, target: 420, v: 0, gait: 0, wind: 1, windTo: 1, windT: G.windT || 0, look: 0, lookTo: 0, lookT: 1, walking: false, phase: 0, camTo: null, text: null, notes: [], flick: false, weird: 0, weirdTo: 0, flagUp: 0, gnomeFlip: false, surprised: false, shake: 0, found: {}, busy: false, hint: '' });
   G.cam = G.mx + (W / K) * 0.16;
 }
 
 cvs.addEventListener('pointerdown', e => {
   if (G.mode === 'title' || G.mode === 'end') {
     if (voiceOn) audio().resume();
+    startAmbience();
     reset();
     return story();
   }
