@@ -29,7 +29,12 @@
   .layer { position: absolute; top: 0; left: 0; height: 100%; width: 100%; display: block; pointer-events: none; }
   .pan { will-change: transform; }
   #farL { width: 203.125%; }    /* 2600 / 1280 */
-  #worldL { width: 328.125%; }  /* 4200 / 1280 */
+  .worldL, #hotL { width: 278.125%; }  /* 3560 / 1280 */
+  /* line boil: three drawings of the same scene, shown one at a time */
+  .worldL { opacity: 0; }
+  .v { display: none; }
+  #stage.b0 #worldL0, #stage.b1 #worldL1, #stage.b2 #worldL2 { opacity: 1; }
+  #stage.b0 .v0, #stage.b1 .v1, #stage.b2 .v2 { display: inline; }
 
   #card {
     position: absolute; left: 50%; top: 3.5%; width: 62%; min-height: 15%;
@@ -55,8 +60,13 @@
   #grain {
     position: absolute; inset: 0; pointer-events: none;
     background:
-      repeating-linear-gradient(transparent 0 calc(4.4% - 1px), rgba(255,245,225,.07) calc(4.4% - 1px) 4.4%),
-      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .08 0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      linear-gradient(90deg, transparent 6.6%, rgba(255,190,170,.4) 6.6%, rgba(255,190,170,.4) 6.85%, transparent 6.85%),
+      repeating-linear-gradient(transparent 0 calc(5.2% - 2px), rgba(255,245,225,.17) calc(5.2% - 2px) 5.2%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .08 0 0 0 .4 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  #holes {
+    position: absolute; left: 1.4%; top: 0; bottom: 0; width: 2.4%; pointer-events: none;
+    background: radial-gradient(circle, #2a1c14 0 40%, rgba(40,25,15,.5) 44%, transparent 50%) center 2% / 100% 10.4% repeat-y;
   }
   #hint {
     position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%) rotate(1deg);
@@ -105,7 +115,7 @@
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage" class="b0">
   <div id="view">
     <svg id="skyL" class="layer" viewBox="0 0 1280 720">
       <defs>
@@ -124,10 +134,14 @@
       <g id="skyArt"></g>
     </svg>
     <svg id="farL" class="layer pan" viewBox="0 0 2600 720"><g id="far"></g></svg>
-    <svg id="worldL" class="layer pan" viewBox="0 0 4200 720"><g id="world"></g></svg>
+    <svg id="worldL0" class="layer pan worldL" viewBox="0 0 3560 720"><g id="world0"></g></svg>
+    <svg id="worldL1" class="layer pan worldL" viewBox="0 0 3560 720"><g id="world1"></g></svg>
+    <svg id="worldL2" class="layer pan worldL" viewBox="0 0 3560 720"><g id="world2"></g></svg>
+    <svg id="hotL" class="layer pan" viewBox="0 0 3560 720"><g id="hotspots"></g></svg>
     <svg id="girlL" class="layer" viewBox="0 0 1280 720"><g id="girl" transform="translate(380 624) scale(1.13)"></g></svg>
   </div>
   <div id="grain"></div>
+  <div id="holes"></div>
   <svg id="doodles" class="layer" viewBox="0 0 1280 720" filter="url(#wobble)"></svg>
   <svg id="scribbles" class="layer" viewBox="0 0 1280 720" filter="url(#wobble)"></svg>
 
@@ -164,86 +178,100 @@ const NS = 'http://www.w3.org/2000/svg';
 const INK = '#1c1411';
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const WORLD_W = 4200, FAR_W = 2600, STOP = 2240;
+const WORLD_W = 3560, FAR_W = 2600, STOP = 2240;
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const f = n => n.toFixed(1);
 
-/* ---------- doodle drawing helpers: white pen on brown paper ---------- */
-const PAPER = '#a97c52', PAPER_D = '#6f4b2d', PAPER_DD = '#5a3c24', LINE = '#f7f0e1';
-const LIT = 'rgba(255,236,170,.75)', DARK = '#8a6240';
-const J = a => (rnd() - .5) * 2 * a;
-// one pen stroke between two points: slight bow, slightly-off endpoints
-function hl(x1, y1, x2, y2, bowMax = 3) {
-  const len = Math.hypot(x2 - x1, y2 - y1) || 1, b = J(Math.min(bowMax, len * .015));
-  const nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
-  return `M${f(x1 + J(1))} ${f(y1 + J(1))} Q${f((x1 + x2) / 2 + nx * b)} ${f((y1 + y2) / 2 + ny * b)} ${f(x2 + J(1))} ${f(y2 + J(1))} `;
+/* ---------- doodle drawing helpers: white pen on a brown notebook ----------
+   Everything is drawn three times with different pen wobble (variants 0-2).
+   Flipping between the three makes the lines "boil" like hand-drawn animation. */
+const PAPER = '#a97c52', PAPER_D = '#7a5433', PAPER_DD = '#5f4027', LINE = '#f7f0e1';
+const LIT = 'rgba(255,236,170,.8)', DARK = '#8a6240';
+let jseed = 1;
+const jr = () => (jseed = (jseed * 48271) % 2147483647) / 2147483647;   // pen-wobble randomness (differs per variant)
+const J = a => (jr() - .5) * 2 * a;
+// one pen stroke: bowed, endpoints a little off
+function stroke1(x1, y1, x2, y2, r = 1) {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1, off = Math.min(2.4, .7 + len * .012) * r;
+  const nx = -(y2 - y1) / len, ny = (x2 - x1) / len, b = J(off * 1.8);
+  const p = t => [x1 + (x2 - x1) * t + nx * (b + J(off)), y1 + (y2 - y1) * t + ny * (b + J(off))];
+  const c1 = p(.35), c2 = p(.7);
+  return `M${f(x1 + J(off))} ${f(y1 + J(off))} C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(x2 + J(off))} ${f(y2 + J(off))} `;
 }
-// pen strokes around a polygon; each side drawn separately like a real hand
-function hp(pts, closed = true) {
-  let d = '';
-  const n = closed ? pts.length : pts.length - 1;
-  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; d += hl(a[0], a[1], b[0], b[1]); }
+// a line gone over twice, like a real pen
+const rl = (x1, y1, x2, y2, r = 1) => stroke1(x1, y1, x2, y2, r) + stroke1(x1, y1, x2, y2, r);
+function rp(pts, closed = true, r = 1) {
+  let d = ''; const n = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; d += rl(a[0], a[1], b[0], b[1], r); }
   return d;
 }
 const rectPts = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const poly = pts => 'M' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join(' L') + ' Z';
-// smooth closed curve through points
+// nudge every number in a path: turns a clean curve into a shaky one
+const jit = (d, a = 1.2) => d.replace(/-?\d+(\.\d+)?/g, n => f(+n + J(a)));
+const sk = (d, a = 1.2) => jit(d, a) + ' ' + jit(d, a);                 // sketched twice
 function smooth(pts) {
   const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  let s = m(pts[pts.length - 1], pts[0]), d = `M${f(s[0])} ${f(s[1])}`;
+  const s = m(pts[pts.length - 1], pts[0]); let d = `M${f(s[0])} ${f(s[1])}`;
   pts.forEach((p, i) => { const q = m(p, pts[(i + 1) % pts.length]); d += ` Q${f(p[0])} ${f(p[1])} ${f(q[0])} ${f(q[1])}`; });
   return d + ' Z';
 }
-// wobbly hand-drawn ellipse
-function hc(cx, cy, rx, ry, wob = .05) {
-  const ph = rnd() * 6, pts = [];
-  for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2, k = 1 + Math.sin(t * 2 + ph) * wob; pts.push([cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]); }
+function rc(cx, cy, rx, ry, a = 1.4) {           // shaky circle
+  const pts = []; for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2; pts.push([cx + Math.cos(t) * rx + J(a), cy + Math.sin(t) * ry + J(a)]); }
   return smooth(pts);
 }
-// scalloped "cloud" outline for bushes, tree tops, clouds
-function scallop(cx, cy, rx, ry, bumps = 9, depth = .14) {
+function scallop(cx, cy, rx, ry, bumps = 9, depth = .14) {   // bumpy cloud / bush outline
   const pts = [];
   for (let i = 0; i < bumps * 4; i++) {
-    const t = i / (bumps * 4) * Math.PI * 2, k = 1 + depth * Math.abs(Math.sin(t * bumps / 2)) * (.8 + rnd() * .4);
-    pts.push([cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]);
+    const t = i / (bumps * 4) * Math.PI * 2, k = 1 + depth * Math.abs(Math.sin(t * bumps / 2));
+    pts.push([cx + Math.cos(t) * rx * k + J(1.6), cy + Math.sin(t) * ry * k + J(1.6)]);
   }
   return smooth(pts);
 }
-const pen = (d, w = 3.5, op = 1) => `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${op < 1 ? ` opacity="${op}"` : ''}/>`;
-const fillPen = (d, fill, w = 3.5) => `<path d="${d}" fill="${fill}" stroke="${LINE}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-
-/* ---------- sky: just paper, a doodled sun, clouds and birds ---------- */
-function buildSky() {
-  let rays = '';
-  for (let i = 0; i < 12; i++) {
-    const t = i / 12 * Math.PI * 2;
-    rays += hl(930 + Math.cos(t) * 96, 300 + Math.sin(t) * 96, 930 + Math.cos(t) * 122, 300 + Math.sin(t) * 122, 1);
+// scribble-fill a polygon with one back-and-forth pen zigzag
+function hatch(pts, gap = 7, ang = -.6, a = 1.6) {
+  const c = Math.cos(ang), s = Math.sin(ang), R = pts.map(([x, y]) => [x * c + y * s, -x * s + y * c]);
+  const ys = R.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+  let d = '', flip = false, first = true;
+  for (let y = lo + gap / 2; y < hi; y += gap) {
+    const xs = [];
+    R.forEach((p, i) => { const q = R[(i + 1) % R.length]; if ((p[1] <= y && q[1] > y) || (q[1] <= y && p[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
+    xs.sort((m, n) => m - n);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const ends = flip ? [xs[i + 1], xs[i]] : [xs[i], xs[i + 1]]; flip = !flip;
+      ends.forEach((x, k) => {
+        const X = x * c - y * s + J(a), Y = x * s + y * c + J(a);
+        d += (first || (xs.length > 2 && k === 0) ? 'M' : 'L') + f(X) + ' ' + f(Y) + ' '; first = false;
+      });
+    }
   }
-  $('#skyArt').innerHTML = `
-    ${pen(hc(930, 300, 80, 80, .03), 4)} ${pen(rays, 3.5, .9)}
-    ${pen('M885 280 q15 -30 50 -38', 3, .6)}
-    ${fillPen(scallop(230, 120, 100, 26, 7, .28), PAPER, 3.2)}
-    ${fillPen(scallop(660, 90, 120, 30, 8, .28), PAPER, 3.2)}
-    ${fillPen(scallop(1120, 175, 80, 22, 6, .3), PAPER, 3.2)}
-    ${pen('M380 220 q8 -8 16 0 q8 -8 16 0 M432 196 q6 -6 12 0 q6 -6 12 0', 3)}`;
+  return d;
+}
+const pen = (d, w = 3, op = 1) => `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${op < 1 ? ` opacity="${op}"` : ''}/>`;
+const under = (d, fill = PAPER) => `<path d="${d}" fill="${fill}"/>`;
+
+/* ---------- sky ---------- */
+function skyArt() {
+  let rays = '';
+  for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2 + .1; rays += stroke1(930 + Math.cos(t) * 98, 300 + Math.sin(t) * 98, 930 + Math.cos(t) * 124, 300 + Math.sin(t) * 124); }
+  const cloud = (x, y, rx, ry, n) => { const d = scallop(x, y, rx, ry, n, .3); return under(d) + pen(d + ' ' + scallop(x, y, rx, ry, n, .3), 2.6); };
+  return pen(rc(930, 300, 80, 80) + ' ' + rc(930, 300, 81, 79), 2.8) + pen(rays, 2.8) +
+    pen(hatch([[870, 250], [990, 250], [1010, 300], [990, 350], [870, 350], [850, 300]], 13, -.5, 2), 2, .35) +
+    cloud(230, 120, 100, 26, 7) + cloud(660, 90, 120, 30, 8) + cloud(1120, 175, 80, 22, 6) +
+    pen(sk('M380 220 Q388 210 396 220 Q404 210 412 220 M432 196 Q438 189 444 196 Q450 189 456 196'), 2.4);
 }
 
-/* ---------- far layer: faint pencil-like outlines ---------- */
+/* ---------- far layer: faint outlines ---------- */
 function buildFar() {
   let fills = '', lines = '';
   for (let x = -40; x < FAR_W; x += 170 + rnd() * 70) {
     const w = 100 + rnd() * 50, h = 40 + rnd() * 24, b = 478, peak = 34 + rnd() * 12;
     const pts = [[x, b], [x, b - h], [x + w / 2, b - h - peak], [x + w, b - h], [x + w, b]];
-    fills += `<path d="${poly(pts)}" fill="${PAPER}"/>`;
-    lines += hp(pts, false);
+    fills += under(poly(pts)); lines += rp(pts, false);
   }
-  for (let x = 60; x < FAR_W; x += 260 + rnd() * 160) {
-    const r = 30 + rnd() * 20;
-    fills += `<path d="${scallop(x, 450 - r * .4, r * 1.2, r, 7, .2)}" fill="${PAPER}"/>`;
-    lines += scallop(x, 450 - r * .4, r * 1.2, r, 7, .2) + ' ';
-  }
-  $('#far').innerHTML = fills + `<rect x="0" y="476" width="${FAR_W}" height="80" fill="${PAPER}"/>` + pen(lines + hl(0, 478, FAR_W, 478, 0), 2.6, .35);
+  for (let x = 60; x < FAR_W; x += 260 + rnd() * 160) { const r = 30 + rnd() * 20, d = scallop(x, 450 - r * .4, r * 1.2, r, 7, .2); fills += under(d); lines += d + ' '; }
+  $('#far').innerHTML = fills + `<rect x="0" y="476" width="${FAR_W}" height="80" fill="${PAPER}"/>` + pen(lines + stroke1(0, 478, FAR_W, 478, .3), 2.2, .32);
 }
 
 /* ---------- world ---------- */
@@ -251,206 +279,175 @@ function house(o) {
   const { cx, w = 270, top = 320, lit = [], darkRoof = true, door = PAPER_D } = o;
   const L = cx - w / 2, R = cx + w / 2, base = 540;
   let s = '';
-  // chimney
-  s += fillPen(poly(rectPts(R - 72, top - 96, 26, 70)), PAPER) + pen(hp(rectPts(R - 72, top - 96, 26, 70)) + hl(R - 74, top - 88, R - 44, top - 88));
-  // walls
-  s += `<path d="${poly(rectPts(L, top, w, base - top))}" fill="${PAPER}"/>` + pen(hp(rectPts(L, top, w, base - top)));
-  // a few siding strokes, like a quick sketch
+  s += under(poly(rectPts(R - 72, top - 96, 26, 70))) + pen(rp(rectPts(R - 72, top - 96, 26, 70)) + stroke1(R - 75, top - 86, R - 43, top - 86));
+  s += under(poly(rectPts(L, top, w, base - top))) + pen(rp(rectPts(L, top, w, base - top)));
   let siding = '';
   for (let y = top + 16; y < base - 10; y += 18) {
-    if (rnd() < .45) { const x = L + 6 + rnd() * 30; siding += hl(x, y, x + 24 + rnd() * 20, y, 1); }
-    if (rnd() < .45) { const x = R - 30 - rnd() * 30; siding += hl(x, y, x + 22, y, 1); }
+    if (rnd() < .45) { const x = L + 6 + rnd() * 30; siding += stroke1(x, y, x + 24 + rnd() * 20, y); }
+    if (rnd() < .45) { const x = R - 30 - rnd() * 30; siding += stroke1(x, y, x + 22, y); }
   }
-  s += pen(siding, 2.4, .55);
-  // roof: solid "inked" fill, white outline, shingle scallops
+  s += pen(siding, 2, .55);
   const roofPts = [[L - 24, top + 8], [cx, top - 104], [R + 24, top + 8]];
-  s += `<path d="${poly(roofPts)}" fill="${darkRoof ? PAPER_D : PAPER}"/>` + pen(hp(roofPts));
-  let sh = '';
-  for (let row = 1; row < 5; row++) {
-    const y = top + 8 - row * 21, half = (w / 2 + 24) * (1 - row * 21 / 112);
-    for (let x = cx - half + 10; x < cx + half - 16; x += 22) sh += `M${f(x)} ${f(y)} q11 9 22 0 `;
-  }
-  s += pen(sh, 2, .4);
-  // windows
-  const win = (x, y, ww, hh, on, id = '') => {
-    let g = `<g ${id ? `id="${id}"` : ''}>`;
+  s += under(poly(roofPts), darkRoof ? PAPER_D : PAPER);
+  if (darkRoof) s += pen(hatch([[L - 14, top + 4], [cx, top - 94], [R + 14, top + 4]], 9, .55, 2), 2, .5);
+  else { let sh = ''; for (let row = 1; row < 5; row++) { const y = top + 8 - row * 21, half = (w / 2 + 24) * (1 - row * 21 / 112); for (let x = cx - half + 10; x < cx + half - 16; x += 22) sh += jit(`M${f(x)} ${f(y)} Q${f(x + 11)} ${f(y + 9)} ${f(x + 22)} ${f(y)} `, 1.3); } s += pen(sh, 1.8, .5); }
+  s += pen(rp(roofPts));
+  const win = (x, y, ww, hh, on, cls = '') => {
+    let g = `<g ${cls ? `class="${cls}"` : ''}>`;
     [[x - 14, y - 2], [x + ww + 3, y - 2]].forEach(([sx, sy]) => {
-      g += `<path d="${poly(rectPts(sx, sy, 11, hh + 4))}" fill="${PAPER}"/>`;
-      let slats = '';
-      for (let k = sy + 8; k < sy + hh; k += 9) slats += hl(sx + 2, k, sx + 9, k, .5);
-      g += pen(hp(rectPts(sx, sy, 11, hh + 4)), 2.8) + pen(slats, 1.8, .6);
+      g += under(poly(rectPts(sx, sy, 11, hh + 4))); let slats = '';
+      for (let k = sy + 8; k < sy + hh; k += 9) slats += stroke1(sx + 2, k, sx + 9, k, .5);
+      g += pen(rp(rectPts(sx, sy, 11, hh + 4), true, .7), 2.4) + pen(slats, 1.6, .6);
     });
     g += `<path class="${on ? 'litwin' : ''}" d="${poly(rectPts(x, y, ww, hh))}" fill="${on ? LIT : DARK}"/>`;
-    g += pen(hp(rectPts(x, y, ww, hh)) + hl(x + ww / 2, y, x + ww / 2, y + hh, 1) + hl(x, y + hh / 2, x + ww, y + hh / 2, 1) + hl(x - 4, y + hh + 4, x + ww + 4, y + hh + 4, 1));
-    if (!on) g += pen(`M${x + 8} ${y + hh / 2 - 6} l9 -12 M${x + ww / 2 + 8} ${y + hh - 6} l9 -12`, 2, .5);
+    if (!on) g += pen(hatch(rectPts(x + 2, y + 2, ww - 4, hh - 4), 10, -.8, 1.6), 1.6, .3);
+    g += pen(rp(rectPts(x, y, ww, hh)) + stroke1(x + ww / 2, y, x + ww / 2, y + hh) + stroke1(x, y + hh / 2, x + ww, y + hh / 2) + rl(x - 5, y + hh + 4, x + ww + 5, y + hh + 4, .7));
     return g + '</g>';
   };
-  s += win(L + 34, top + 24, 60, 56, lit.includes(0), o.winId0 || '');
-  s += win(R - 94, top + 24, 60, 56, lit.includes(1));
-  s += win(L + 34, top + 118, 60, 66, lit.includes(2));
-  s += win(R - 94, top + 118, 60, 66, lit.includes(3));
-  // door with arched top
-  const dPath = `M${cx - 27} ${base} V${base - 72} Q${cx} ${base - 100} ${cx + 27} ${base - 72} V${base}`;
-  s += `<path d="${dPath} Z" fill="${door}"/>` + pen(dPath) + pen(hc(cx + 15, base - 42, 3.5, 3.5), 2.5);
-  s += `<path d="${poly(rectPts(cx - 42, base - 6, 84, 10))}" fill="${PAPER}"/>` + pen(hp(rectPts(cx - 42, base - 6, 84, 10)), 3);
-  // bushes
-  [L + 26, R - 26].forEach(bx => s += fillPen(scallop(bx, base - 14, 34, 18, 6, .22), PAPER, 3.2) + pen(`M${bx - 10} ${base - 16} q5 -5 10 0 M${bx + 6} ${base - 8} q5 -5 10 0`, 2, .6));
+  s += win(L + 34, top + 24, 60, 56, lit.includes(0)) + win(R - 94, top + 24, 60, 56, lit.includes(1));
+  s += win(L + 34, top + 118, 60, 66, lit.includes(2)) + win(R - 94, top + 118, 60, 66, lit.includes(3));
+  const dPath = `M${cx - 27} ${base} L${cx - 27} ${base - 72} Q${cx} ${base - 100} ${cx + 27} ${base - 72} L${cx + 27} ${base}`;
+  s += under(dPath + ' Z', door) + pen(hatch(rectPts(cx - 23, base - 76, 46, 74), 8, -.5, 1.6), 1.8, .4) + pen(sk(dPath, 1.3)) + pen(rc(cx + 15, base - 42, 3.5, 3.5, .6), 2.2);
+  s += under(poly(rectPts(cx - 42, base - 6, 84, 10))) + pen(rp(rectPts(cx - 42, base - 6, 84, 10), true, .7), 2.6);
+  [L + 26, R - 26].forEach(bx => { const d = scallop(bx, base - 14, 34, 18, 6, .22); s += under(d) + pen(d + ' ' + scallop(bx, base - 14, 34, 18, 6, .22), 2.6) + pen(sk(`M${bx - 10} ${base - 16} Q${bx - 5} ${base - 21} ${bx} ${base - 16} M${bx + 6} ${base - 8} Q${bx + 11} ${base - 13} ${bx + 16} ${base - 8}`, 1), 1.8, .6); });
   return `<g>${s}</g>`;
 }
-function mailbox(x, id = '') {
-  const boxD = `M${x - 24} 528 V506 C${x - 24} 487 ${x + 24} 487 ${x + 24} 506 V528 Z`;
-  return `<g ${id ? `id="${id}"` : ''}>
-    <path d="${poly(rectPts(x - 4, 524, 8, 54))}" fill="${PAPER}"/>${pen(hp(rectPts(x - 4, 524, 8, 54)), 3)}
-    ${fillPen(boxD, PAPER)} ${pen(`M${x - 24} 506 h48`, 2, .5)}
-    <g class="flag">${fillPen(`M${x + 24} 510 h5 v22 h-5 z`, PAPER_D, 2.5)}</g>
+function mailbox(x, cls = '') {
+  const boxD = `M${x - 24} 528 L${x - 24} 506 C${x - 24} 487 ${x + 24} 487 ${x + 24} 506 L${x + 24} 528 Z`;
+  return `<g ${cls ? `class="${cls}"` : ''}>
+    ${under(poly(rectPts(x - 4, 524, 8, 54)))}${pen(rp(rectPts(x - 4, 524, 8, 54), true, .6), 2.6)}
+    ${under(boxD)}${pen(sk(boxD, 1.1))}${pen(stroke1(x - 24, 507, x + 24, 507, .6), 1.8, .6)}
+    <g class="flag">${under(`M${x + 24} 510 L${x + 29} 510 L${x + 29} 532 L${x + 24} 532 Z`, PAPER_D)}${pen(sk(`M${x + 24} 510 L${x + 29} 510 L${x + 29} 532 L${x + 24} 532 Z`, .7), 2.2)}</g>
   </g>`;
 }
 function tree(x) {
-  const trunk = `M${x - 12} 558 C${x - 7} 520 ${x - 9} 470 ${x - 6} 420 M${x + 13} 558 C${x + 8} 520 ${x + 7} 470 ${x + 6} 420`;
-  const top = scallop(x, 380, 82, 64, 10, .16);
+  const d = scallop(x, 380, 82, 64, 10, .16);
   return `<g>
-    <path d="M${x - 12} 558 L${x - 6} 420 L${x + 6} 420 L${x + 13} 558 Z" fill="${PAPER}"/>${pen(trunk)}
-    ${pen(`M${x - 2} 520 q3 -10 0 -20 M${x + 4} 470 q-3 -8 0 -16`, 2, .6)}
-    ${fillPen(top, PAPER)}
-    ${pen(`M${x - 40} 380 q6 -8 12 0 M${x + 20} 360 q6 -8 12 0 M${x - 8} 404 q6 -8 12 0 M${x + 40} 398 q5 -7 10 0`, 2.4, .65)}
+    ${under(`M${x - 12} 558 L${x - 6} 420 L${x + 6} 420 L${x + 13} 558 Z`)}
+    ${pen(sk(`M${x - 12} 558 C${x - 7} 520 ${x - 9} 470 ${x - 6} 420 M${x + 13} 558 C${x + 8} 520 ${x + 7} 470 ${x + 6} 420`, 1.3))}
+    ${pen(jit(`M${x - 2} 520 Q${x + 1} 510 ${x - 2} 500 M${x + 4} 470 Q${x + 1} 462 ${x + 4} 454`), 1.8, .6)}
+    ${under(d)}${pen(d + ' ' + scallop(x, 380, 82, 64, 10, .16))}
+    ${pen(sk(`M${x - 40} 380 Q${x - 34} 372 ${x - 28} 380 M${x + 20} 360 Q${x + 26} 352 ${x + 32} 360 M${x - 8} 404 Q${x - 2} 396 ${x + 4} 404 M${x + 40} 398 Q${x + 45} 391 ${x + 50} 398`, 1), 2, .65)}
+    ${pen(hatch([[x - 60, 400], [x + 10, 425], [x + 70, 395], [x + 50, 430], [x - 40, 432]], 9, .3, 2), 1.8, .3)}
   </g>`;
 }
 function pole(x) {
-  return pen(hl(x - 5, 150, x - 7, 576, 1) + hl(x + 5, 150, x + 7, 576, 1) + hl(x - 5, 150, x + 5, 150, 0) +
-    hl(x - 50, 174, x + 50, 172, 1) + hl(x - 50, 184, x + 50, 182, 1) + hl(x - 50, 174, x - 50, 184, 0) + hl(x + 50, 172, x + 50, 182, 0), 3);
+  return pen(rl(x - 5, 150, x - 7, 576) + rl(x + 5, 150, x + 7, 576) + stroke1(x - 5, 150, x + 5, 150, .5) +
+    rl(x - 50, 174, x + 50, 172, .7) + rl(x - 50, 184, x + 50, 182, .7) + stroke1(x - 50, 174, x - 50, 184, .5) + stroke1(x + 50, 172, x + 50, 182, .5), 2.6);
 }
-function buildWorld() {
+function worldArt() {
   const W = WORLD_W;
-  let s = '';
-  // ground: lawn line + tufts, sidewalk, curb, dark street with white dashes
-  s += `<rect x="0" y="540" width="${W}" height="110" fill="${PAPER}"/>`;
-  let ground = '';
-  for (let x = 0; x < W; x += 150) ground += hl(x, 540 + J(2), x + 152, 540 + J(2), 2);
-  for (let x = 0; x < W; x += 150) ground += hl(x, 578, x + 152, 578, 1.5) + hl(x, 632, x + 152, 632, 1.5);
-  for (let x = 40; x < W; x += 90) ground += hl(x, 582, x - 8, 628, 1);
+  let s = `<rect x="0" y="540" width="${W}" height="110" fill="${PAPER}"/>`, ground = '';
+  for (let x = 0; x < W; x += 180) ground += rl(x, 540, x + 184, 540, 1) + rl(x, 578, x + 184, 578, .8) + rl(x, 632, x + 184, 632, .8);
+  for (let x = 40; x < W; x += 90) ground += stroke1(x, 582, x - 8, 628, .8);
   s += pen(ground);
-  s += `<rect x="0" y="646" width="${W}" height="80" fill="${PAPER_DD}"/>` + pen(hl(0, 646, W, 646, 0), 3.5);
-  let dashes = '';
-  for (let x = 20; x < W; x += 160) dashes += hl(x, 692, x + 70, 692, 1);
-  s += pen(dashes, 4, .85);
+  s += `<rect x="0" y="646" width="${W}" height="80" fill="${PAPER_DD}"/>`;
+  let road = '', dashes = '';
+  for (let x = 0; x < W; x += 220) road += stroke1(x, 646, x + 224, 646, .6) + stroke1(x + 20, 664, x + 200, 668, 1.5) + stroke1(x, 708, x + 190, 704, 1.5);
+  for (let x = 20; x < W; x += 160) dashes += rl(x, 688, x + 70, 688, .8);
+  s += pen(road, 2.6, .5) + pen(dashes, 3, .9);
   let tufts = '';
-  for (let x = 30; x < W; x += 50 + rnd() * 70) tufts += `M${f(x)} ${f(566 + J(6))} l3 -8 l3 8 l3 -10 l3 10 `;
-  s += pen(tufts, 2.2, .75);
-  let hop = '';
-  [0, 1, 2, 3, 4].forEach(i => hop += hp(rectPts(1150 + i * 44, i % 2 ? 588 : 596, 40, i % 2 ? 36 : 26)));
-  s += pen(hop, 2.2, .6) + `<text x="1380" y="618" font-family="Caveat, cursive" font-size="22" fill="${LINE}" opacity=".7">M was here</text>`;
+  for (let x = 30; x < W; x += 50 + rnd() * 70) { const y = 566 + (rnd() - .5) * 12; tufts += jit(`M${f(x)} ${f(y)} L${f(x + 3)} ${f(y - 8)} L${f(x + 6)} ${f(y)} L${f(x + 9)} ${f(y - 10)} L${f(x + 12)} ${f(y)} `, 1); }
+  s += pen(tufts, 2, .75);
+  let hop = ''; [0, 1, 2, 3, 4].forEach(i => hop += rp(rectPts(1150 + i * 44, i % 2 ? 588 : 596, 40, i % 2 ? 36 : 26), true, .7));
+  s += pen(hop, 1.8, .55) + `<text x="1380" y="618" font-family="Caveat, cursive" font-size="22" fill="${LINE}" opacity=".7">M was here</text>`;
 
   [620, 1020, 1420, 1820, 2220, 2620].forEach((cx, i) => {
     const lit = [0, 1, 2, 3].filter(() => rnd() > .45);
-    s += house({ cx, w: 250 + (i % 2) * 30, top: 320 + (i % 3) * 12, lit, darkRoof: i % 2 === 0 });
-    s += mailbox(cx - 140);
+    s += house({ cx, w: 250 + (i % 2) * 30, top: 320 + (i % 3) * 12, lit, darkRoof: i % 2 === 0 }) + mailbox(cx - 140);
   });
-  // Mrs. Dobbs' plastic flowers
   let fl = '';
-  for (let i = 0; i < 7; i++) { const fx = 1330 + i * 26; fl += `M${fx} 562 v-16 ` + hc(fx, 540, 6, 6) + ' '; }
-  s += pen(fl, 2.4);
-  s += tree(820) + tree(1620) + tree(2420);
+  for (let i = 0; i < 7; i++) { const fx = 1330 + i * 26; fl += stroke1(fx, 562, fx, 546, .5) + rc(fx, 540, 6, 6, .8) + ' '; }
+  s += pen(fl, 2.2) + tree(820) + tree(1620) + tree(2420);
 
   // ---- Number 13 ----
-  s += house({ cx: 3000, w: 300, top: 300, lit: [], door: PAPER_DD, winId0: 'spookyWin' });
-  s += pen(hl(3122, 410, 3108, 478) + hl(3134, 412, 3120, 480) + hl(3122, 410, 3134, 412, 0) + hl(3108, 478, 3120, 480, 0), 3);
-  s += pen('M2850 556 l6 -4 M2930 566 l5 -5 M3010 558 l6 -4 M3090 568 l5 -4 M2880 570 l4 -4', 2.4, .7);
-  s += `<path d="${poly(rectPts(2955, 430, 34, 20))}" fill="${PAPER}"/>` + pen(hp(rectPts(2955, 430, 34, 20)), 2.6) +
+  s += house({ cx: 3000, w: 300, top: 300, lit: [], door: PAPER_DD });
+  s += pen(rp([[3122, 410], [3134, 412], [3120, 480], [3108, 478]], true, .7), 2.6);
+  s += pen(jit('M2850 556 L2856 552 M2930 566 L2935 561 M3010 558 L3016 554 M3090 568 L3095 564 M2880 570 L2884 566'), 2, .7);
+  s += under(poly(rectPts(2955, 430, 34, 20))) + pen(rp(rectPts(2955, 430, 34, 20), true, .6), 2.2) +
        `<text x="2972" y="446" font-family="Caveat, cursive" font-weight="700" font-size="18" text-anchor="middle" fill="${LINE}">13</text>`;
-  s += `<g id="weird" opacity="0">
+  s += `<g class="weird" opacity="0">
     <ellipse cx="2914" cy="352" rx="90" ry="80" fill="url(#glow)"/>
     <rect x="2884" y="324" width="60" height="56" fill="#c9f5a6"/>
     <g fill="${PAPER_DD}"><circle cx="2914" cy="348" r="11"/><path d="M2896 380 q0 -22 18 -22 q18 0 18 22 z"/>
-      <g id="waveArm"><rect x="2928" y="340" width="6" height="22" rx="3" transform="rotate(20 2931 362)"/></g></g>
-    ${pen(hp(rectPts(2884, 324, 60, 56)) + 'M2914 324 v56 M2884 352 h60')}
+      <g class="waveArm"><rect x="2928" y="340" width="6" height="22" rx="3" transform="rotate(20 2931 362)"/></g></g>
+    ${pen(rp(rectPts(2884, 324, 60, 56)) + stroke1(2914, 324, 2914, 380) + stroke1(2884, 352, 2944, 352))}
   </g>`;
   s += mailbox(2860, 'mb13');
-  s += `<g transform="translate(3105 574)"><g id="gnomeBody">
-      ${fillPen('M-13 0 q0 -26 13 -26 q13 0 13 26 z', PAPER, 3)}
-      ${fillPen(hc(0, -32, 9, 9), PAPER, 3)}
-      ${fillPen('M-9 -30 q9 16 18 0 q-2 10 -9 14 q-7 -4 -9 -14z', PAPER, 2.5)}
-      ${fillPen('M-11 -37 L2 -66 L11 -37 Z', PAPER_D, 3)}
+  const hat = 'M-11 -37 L2 -66 L11 -37 Z', body = 'M-13 0 Q-13 -26 0 -26 Q13 -26 13 0 Z', beard = 'M-9 -30 Q0 -14 9 -30 Q7 -20 0 -16 Q-7 -20 -9 -30 Z';
+  s += `<g transform="translate(3105 574)"><g class="gnomeBody">
+      ${under(body)}${pen(sk(body, .9), 2.4)}${under(rc(0, -32, 9, 9, 0))}${pen(rc(0, -32, 9, 9, .7) + ' ' + rc(0, -32, 9, 9, .7), 2.2)}
+      ${under(beard)}${pen(sk(beard, .7), 2)}${under(hat, PAPER_D)}${pen(hatch([[-9, -39], [2, -62], [9, -39]], 5, .4, .8), 1.5, .6)}${pen(sk(hat, .9), 2.4)}
       <circle cx="-4" cy="-34" r="1.8" fill="${LINE}"/>
     </g></g>`;
-  s += house({ cx: 3420, w: 260, top: 325, lit: [1, 2], darkRoof: false });
-  s += house({ cx: 3820, w: 270, top: 315, lit: [0, 3] });
-  s += tree(3220);
+  s += house({ cx: 3420, w: 260, top: 325, lit: [1, 2], darkRoof: false }) + tree(3220);
 
-  const poles = [150, 1050, 1950, 2450, 3700];
+  const poles = [150, 1050, 1950, 2450, 3540];
   poles.forEach(x => s += pole(x));
   let wire = '';
-  for (let i = 0; i < poles.length - 1; i++) {
-    const a = poles[i], b = poles[i + 1], m = (a + b) / 2;
-    wire += `M${a - 45} 178 Q${m} 230 ${b - 45} 178 M${a + 45} 178 Q${m} 236 ${b + 45} 178 `;
-  }
-  s += pen(wire, 2.2, .85);
-
+  for (let i = 0; i < poles.length - 1; i++) { const a = poles[i], b = poles[i + 1], m = (a + b) / 2; wire += jit(`M${a - 45} 178 Q${m} 230 ${b - 45} 178 M${a + 45} 178 Q${m} 236 ${b + 45} 178 `, 1.5); }
+  return s + pen(wire, 2, .85);
+}
+function buildHot() {
   const hot = (id, cx, cy, r) => `<g class="hot" data-id="${id}">
       <circle class="ring" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffe9a6" stroke-width="5" stroke-dasharray="10 8"/>
       <circle cx="${cx}" cy="${cy}" r="${r}" fill="transparent"/></g>`;
-  s += `<g id="hotspots">${hot('mailbox', 2860, 515, 44)}${hot('window', 2914, 352, 52)}${hot('door', 3000, 495, 58)}${hot('gnome', 3105, 545, 44)}</g>`;
-  $('#world').innerHTML = s;
+  $('#hotspots').innerHTML = hot('mailbox', 2860, 515, 44) + hot('window', 2914, 352, 52) + hot('door', 3000, 495, 58) + hot('gnome', 3105, 545, 44);
 }
 
 /* ---------- Mavis, doodled (original character) ---------- */
-function buildGirl() {
-  const W = 3.4;
-  // limbs as tubes: a wide white stroke with a narrower paper stroke inside = two pen lines
-  const tube = (d, wid = 12) => `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="${wid}" stroke-linecap="round" stroke-linejoin="round"/>
-                                 <path d="${d}" fill="none" stroke="${PAPER}" stroke-width="${wid - 2 * W}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const leg = id => `<g id="${id}">
-      ${fillPen('M-5 -134 C-6 -100 -5 -70 -5 -16 H5 C5 -70 6 -100 5 -134 Z', PAPER, W)}
-      ${pen('M-5 -40 H5 M-5 -34 H5', 2.4)}
-      ${pen('M-2 -36 v-0 M2 -30 v8 M-2 -28 v8', 1.6, .7)}
-      ${fillPen('M-8 -16 C-12 -8 -11 0 -6 1 C6 2 18 2 24 0 C27 -3 23 -9 16 -10 C10 -11 7 -14 6 -17 Z', PAPER, W)}
-      ${pen('M-9 -3 C4 -1 16 -1 24 -2 M2 -12 l5 -1', 2.2)}
-    </g>`;
-  $('#girl').innerHTML = `
-    <ellipse cx="6" cy="2" rx="42" ry="6" fill="rgba(40,20,10,.25)"/>
-    <g id="bob">
-      <g id="legBack">${leg('lb')}</g>
-      <g id="legFront">${leg('lf')}</g>
-      <!-- skirt: inked solid, with a few corduroy lines -->
-      ${fillPen('M-22 -184 L24 -184 L38 -130 C14 -126 -12 -126 -36 -130 Z', PAPER_D, W)}
-      ${pen('M-10 -182 L-16 -130 M2 -183 L1 -128 M13 -182 L19 -129', 1.8, .45)}
-      <!-- back arm -->
+function girlArt() {
+  const tube = (d, wid = 12) => { const dj = jit(d, 1); return `<path d="${dj}" fill="none" stroke="${LINE}" stroke-width="${wid}" stroke-linecap="round" stroke-linejoin="round"/><path d="${dj}" fill="none" stroke="${PAPER}" stroke-width="${wid - 5.6}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+  const shape = (d, fill = PAPER, w = 2.8, a = 1.1) => under(d, fill) + pen(sk(d, a), w);
+  const leg = () => shape('M-5 -134 C-6 -100 -5 -70 -5 -16 L5 -16 C5 -70 6 -100 5 -134 Z') +
+      pen(sk('M-5 -42 L5 -42 M-5 -35 L5 -35', .7), 2) +
+      shape('M-8 -16 C-12 -8 -11 0 -6 1 C6 2 18 2 24 0 C27 -3 23 -9 16 -10 C10 -11 7 -14 6 -17 Z') +
+      pen(sk('M-9 -3 C4 -1 16 -1 24 -2', .7), 1.8);
+  const skirt = [[-22, -184], [24, -184], [38, -130], [0, -127], [-36, -130]];
+  const hair = [[-36, -258], [-43, -290], [-38, -325], [-15, -340], [10, -342], [32, -334], [41, -315], [39, -300], [26, -304], [24, -301], [-17, -302], [-21, -270], [-24, -258], [-30, -254]];
+  const hairD = 'M-36 -258 C-46 -298 -38 -338 2 -341 C34 -343 44 -322 39 -300 L36 -300 C34 -306 30 -308 26 -306 L24 -301 L-17 -302 C-19 -286 -21 -270 -24 -258 C-28 -253 -33 -253 -36 -258 Z';
+  return `
+    <g class="bobG">
+      <g class="legBack">${leg()}</g>
+      <g class="legFront">${leg()}</g>
+      ${under(poly(skirt), PAPER_D)}${pen(hatch(skirt, 6, 1.35, 1.4), 1.8, .5)}${pen(sk('M-22 -184 L24 -184 L38 -130 C14 -126 -12 -126 -36 -130 Z'), 2.8)}
       ${tube('M-18 -232 C-26 -218 -26 -204 -20 -198 C-8 -194 6 -198 18 -202')}
-      <!-- cardigan with a striped shirt underneath -->
-      ${fillPen('M-18 -238 C-25 -235 -27 -220 -26 -204 L-25 -180 C-8 -177 10 -177 26 -180 L27 -204 C28 -220 25 -236 18 -239 C6 -242 -6 -242 -18 -238 Z', PAPER, W)}
-      ${pen('M-3 -241 L-4 -179 M10 -241 L10 -179', 2.6)}
-      ${pen('M-3 -229 h13 M-3 -218 h13 M-3 -207 h13 M-4 -196 h14 M-4 -186 h14', 2, .7)}
+      ${shape('M-18 -238 C-25 -235 -27 -220 -26 -204 L-25 -180 C-8 -177 10 -177 26 -180 L27 -204 C28 -220 25 -236 18 -239 C6 -242 -6 -242 -18 -238 Z')}
+      ${pen(sk('M-3 -241 L-4 -179 M10 -241 L10 -179', .8), 2.2)}
+      ${pen(jit('M-3 -229 L10 -229 M-3 -218 L10 -218 M-3 -207 L10 -207 M-4 -196 L10 -196 M-4 -186 L10 -186', .8), 1.8, .75)}
       <circle cx="-10" cy="-226" r="1.8" fill="${LINE}"/><circle cx="-10" cy="-210" r="1.8" fill="${LINE}"/><circle cx="-10" cy="-194" r="1.8" fill="${LINE}"/>
-      <!-- stack of books hugged to the chest -->
       <g transform="rotate(-9 22 -216)">
-        ${fillPen('M-6 -212 H50 V-197 H-6 Z', PAPER, W)} ${pen('M0 -205 h32', 2, .6)}
-        ${fillPen('M-2 -229 H52 V-212 H-2 Z', PAPER_D, W)} ${pen('M6 -221 h30', 2, .7)}
-        ${fillPen('M4 -244 H46 V-229 H4 Z', PAPER, W)} ${pen('M10 -237 h22', 2, .6)}
+        ${shape('M-6 -212 L50 -212 L50 -197 L-6 -197 Z')}${pen(jit('M0 -205 L32 -205'), 1.6, .6)}
+        ${under('M-2 -229 L52 -229 L52 -212 L-2 -212 Z', PAPER_D)}${pen(hatch(rectPts(0, -227, 50, 13), 5, -.7, 1), 1.6, .5)}${pen(sk('M-2 -229 L52 -229 L52 -212 L-2 -212 Z'), 2.8)}
+        ${shape('M4 -244 L46 -244 L46 -229 L4 -229 Z')}${pen(jit('M10 -237 L32 -237'), 1.6, .6)}
       </g>
-      <!-- front arm wrapping round the stack, mitten hand -->
       ${tube('M18 -236 C25 -222 25 -208 22 -199 C32 -199 41 -204 47 -213')}
-      ${fillPen('M45 -219 C51 -225 59 -221 57 -213 C55 -207 48 -206 45 -210 Z', PAPER, 3)}
-      ${pen('M50 -222 l2 -4 M54 -220 l3 -3', 2.2)}
-      <!-- neck -->
-      ${fillPen('M-2 -258 L-3 -237 H9 L9 -258 Z', PAPER, 3)}
-      <!-- head: oval with a little nose bump -->
-      ${fillPen('M-26 -296 C-27 -268 -12 -251 4 -251 C20 -251 30 -262 32 -275 C37 -277 39 -281 34 -285 C36 -310 24 -328 4 -328 C-16 -328 -26 -314 -26 -296 Z', PAPER, W)}
-      <!-- short dark bob with blunt bangs -->
-      ${fillPen('M-36 -258 C-46 -298 -38 -338 2 -341 C34 -343 44 -322 39 -300 L36 -300 C34 -306 30 -308 26 -306 L24 -301 L-17 -302 C-19 -286 -21 -270 -24 -258 C-28 -253 -33 -253 -36 -258 Z', PAPER_D, W)}
-      ${pen('M-30 -272 C-35 -292 -32 -316 -20 -330 M-4 -334 C8 -338 20 -336 30 -330', 2, .45)}
-      <!-- eyes -->
-      <g id="eyes">
-        <g id="pupils"><circle cx="3" cy="-284" r="3" fill="${LINE}"/><circle cx="24" cy="-284" r="2.8" fill="${LINE}"/></g>
-        <g id="lids">${pen('M-3 -287 h11 M19 -287 h10', 2.6)}</g>
-        <path id="closed" style="display:none" d="M-3 -284 q5 3 11 0 M19 -284 q5 3 10 0" fill="none" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round"/>
-      </g>
-      <!-- square glasses -->
-      ${pen('M-8 -295 H12 V-275 H-8 Z M16 -295 H32 V-275 H16 Z M12 -287 h4 M-8 -290 L-18 -288', 3)}
-      <path id="brows" d="M-6 -300 h14 M18 -300 h11" fill="none" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round"/>
-      <!-- freckles and a flat, unimpressed mouth -->
+      ${shape('M45 -219 C51 -225 59 -221 57 -213 C55 -207 48 -206 45 -210 Z', PAPER, 2.4, .8)}
+      ${shape('M-2 -258 L-3 -237 L9 -237 L9 -258 Z', PAPER, 2.4, .8)}
+      ${shape('M-26 -296 C-27 -268 -12 -251 4 -251 C20 -251 30 -262 32 -275 C37 -277 39 -281 34 -285 C36 -310 24 -328 4 -328 C-16 -328 -26 -314 -26 -296 Z')}
+      ${under(hairD, PAPER_D)}${pen(hatch(hair, 5.5, -1.1, 1.5), 1.8, .55)}${pen(sk(hairD), 2.8)}
+      <g class="pupils"><circle cx="3" cy="-284" r="3" fill="${LINE}"/><circle cx="24" cy="-284" r="2.8" fill="${LINE}"/></g>
+      <g class="lids">${pen(sk('M-3 -287 L8 -287 M19 -287 L29 -287', .6), 2.2)}</g>
+      <g class="closed" style="display:none">${pen('M-3 -284 Q2 -281 8 -284 M19 -284 Q24 -281 29 -284', 2.4)}</g>
+      ${pen(sk('M-8 -295 L12 -295 L12 -275 L-8 -275 Z M16 -295 L32 -295 L32 -275 L16 -275 Z M12 -287 L16 -287 M-8 -290 L-18 -288', .9), 2.4)}
+      <path class="brows" d="M-6 -300 h14 M18 -300 h11" fill="none" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round"/>
       <g fill="${LINE}" opacity=".75"><circle cx="-6" cy="-268" r="1.4"/><circle cx="-2" cy="-265" r="1.4"/><circle cx="-9" cy="-264" r="1.2"/></g>
-      <path id="mouth" d="M13 -262 h11" fill="none" stroke="${LINE}" stroke-width="2.8" stroke-linecap="round"/>
+      <path class="mouth" d="M13 -262 h11" fill="none" stroke="${LINE}" stroke-width="2.8" stroke-linecap="round"/>
     </g>`;
 }
+// build all three wobble variants of everything
+function buildArt() {
+  let sky = '', girl = '<ellipse cx="6" cy="2" rx="42" ry="6" fill="rgba(40,20,10,.25)"/>';
+  for (let v = 0; v < 3; v++) {
+    seed = 7; jseed = 101 + v * 977;
+    $('#world' + v).innerHTML = worldArt();
+    girl += `<g class="v v${v}">${girlArt()}</g>`;
+    sky += `<g class="v v${v}">${skyArt()}</g>`;
+  }
+  $('#girl').innerHTML = girl; $('#skyArt').innerHTML = sky;
+  seed = 99; jseed = 5; buildFar(); buildHot();
+}
+const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
 
 /* ---------- walking & camera (CSS transforms only = smooth) ---------- */
 const state = { offset: 0, target: 0, speed: 210, walking: false, phase: 0, onArrive: null, lastOffset: -1 };
@@ -466,38 +463,40 @@ function frame(t) {
     state.phase += dt * 8.5;
     if (state.offset >= state.target) { state.walking = false; state.phase = 0; state.onArrive && state.onArrive(); }
     const sw = Math.sin(state.phase) * 20;
-    $('#legFront').setAttribute('transform', `rotate(${f(sw)} 0 -134) translate(6 0)`);
-    $('#legBack').setAttribute('transform', `rotate(${f(-sw)} 0 -134) translate(-8 0)`);
-    $('#bob').setAttribute('transform', `translate(0 ${f(-Math.abs(Math.sin(state.phase)) * 4)})`);
+    all('.legFront', e => e.setAttribute('transform', `rotate(${f(sw)} 0 -134) translate(6 0)`));
+    all('.legBack', e => e.setAttribute('transform', `rotate(${f(-sw)} 0 -134) translate(-8 0)`));
+    all('.bobG', e => e.setAttribute('transform', `translate(0 ${f(-Math.abs(Math.sin(state.phase)) * 4)})`));
   } else if (state.phase === 0) {
     state.phase = -1;
-    $('#legFront').setAttribute('transform', 'translate(6 0)');
-    $('#legBack').setAttribute('transform', 'translate(-8 0)');
-    $('#bob').setAttribute('transform', '');
+    all('.legFront', e => e.setAttribute('transform', 'translate(6 0)'));
+    all('.legBack', e => e.setAttribute('transform', 'translate(-8 0)'));
+    all('.bobG', e => e.setAttribute('transform', ''));
   }
   if (state.offset !== state.lastOffset) {
     state.lastOffset = state.offset;
-    $('#worldL').style.transform = `translate3d(${-state.offset / WORLD_W * 100}%,0,0)`;
+    all('.worldL, #hotL', e => e.style.transform = `translate3d(${-state.offset / WORLD_W * 100}%,0,0)`);
     $('#farL').style.transform = `translate3d(${-state.offset * .3 / FAR_W * 100}%,0,0)`;
   }
   requestAnimationFrame(frame);
 }
 
 let surprised = false;
+const show = (sel, on) => all(sel, e => e.style.display = on ? '' : 'none');
 setInterval(() => {
-  if (!$('#lids') || surprised) return;
-  $('#lids').style.display = $('#pupils').style.display = 'none'; $('#closed').style.display = '';
-  setTimeout(() => {
-    if (surprised) return;
-    $('#lids').style.display = $('#pupils').style.display = ''; $('#closed').style.display = 'none';
-  }, 130);
+  if (surprised) return;
+  show('.lids', false); show('.pupils', false); show('.closed', true);
+  setTimeout(() => { if (surprised) return; show('.lids', true); show('.pupils', true); show('.closed', false); }, 130);
 }, 3600);
 function setSurprised(on) {
   surprised = on;
-  $('#lids').style.display = on ? 'none' : '';
-  $('#pupils').style.display = ''; $('#closed').style.display = 'none';
-  $('#brows').setAttribute('d', on ? 'M-6 -303 q7 -5 14 -1 M18 -303 q6 -4 11 0' : 'M-6 -300 h14 M18 -300 h11');
-  $('#mouth').setAttribute('d', on ? 'M15 -262 C15 -268 22 -268 22 -262 C22 -257 15 -257 15 -262 Z' : 'M13 -262 h11');
+  show('.lids', !on); show('.pupils', true); show('.closed', false);
+  all('.brows', e => e.setAttribute('d', on ? 'M-6 -303 q7 -5 14 -1 M18 -303 q6 -4 11 0' : 'M-6 -300 h14 M18 -300 h11'));
+  all('.mouth', e => e.setAttribute('d', on ? 'M15 -262 C15 -268 22 -268 22 -262 C22 -257 15 -257 15 -262 Z' : 'M13 -262 h11'));
+}
+// scribble line movement: flip between the three drawings
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let b = 0;
+  setInterval(() => { const st = $('#stage'); st.classList.remove('b' + b); b = (b + 1) % 3; st.classList.add('b' + b); }, 150);
 }
 
 /* ---------- sound ---------- */
@@ -605,7 +604,7 @@ function buildDoodles() {
     return `<path d="${d}" fill="none" stroke="${P}" stroke-width="3.5" stroke-linejoin="round"/>`;
   };
   $('#doodles').innerHTML = `<g opacity=".8" font-family="Caveat, cursive" font-weight="700" fill="${P}">
-    ${star(70, 60, 22)} ${star(112, 98, 11)}
+    ${star(130, 60, 22)} ${star(172, 98, 11)}
     <text x="1120" y="62" font-size="34" transform="rotate(8 1120 62)">ugh.</text>
     <path d="M1196 92 c-10 -16 -32 -4 -14 14 l14 12 l14 -12 c18 -18 -4 -30 -14 -14z" fill="none" stroke="${P}" stroke-width="3.5"/>
   </g>`;
@@ -618,21 +617,20 @@ async function strangeEvent() {
   for (let i = 0; i < 6; i++) { lit.forEach(w => w.setAttribute('fill', i % 2 ? LIT : DARK)); await sleep(90 + Math.random() * 90); }
   lit.forEach(w => w.setAttribute('fill', DARK));
   await sleep(350);
-  const weird = $('#weird'); weird.style.transition = 'opacity .9s'; weird.setAttribute('opacity', 1);
+  all('.weird', w => { w.style.transition = 'opacity .9s'; w.setAttribute('opacity', 1); });
   await sleep(900);
   setSurprised(true);
-  const arm = $('#waveArm');
-  for (let i = 0; i < 4; i++) { arm.setAttribute('transform', `rotate(${i % 2 ? 25 : -25} 2931 362)`); await sleep(220); }
-  arm.setAttribute('transform', '');
+  for (let i = 0; i < 4; i++) { all('.waveArm', arm => arm.setAttribute('transform', `rotate(${i % 2 ? 25 : -25} 2931 362)`)); await sleep(220); }
+  all('.waveArm', arm => arm.setAttribute('transform', ''));
   scribbleText(S(2970), 300, '?!', '#f1d36b', 64, 10);
 }
 async function lightsOut() {
-  const weird = $('#weird'); weird.style.transition = 'opacity .08s'; weird.setAttribute('opacity', 0);
+  all('.weird', w => { w.style.transition = 'opacity .08s'; w.setAttribute('opacity', 0); });
   document.querySelectorAll('.litwin').forEach(w => w.setAttribute('fill', LIT));
   $('#view').classList.add('shake'); setTimeout(() => $('#view').classList.remove('shake'), 500);
   await sleep(400);
-  $('#mb13 .flag').setAttribute('transform', 'rotate(-90 2884 530)'); thunk();
-  $('#gnomeBody').setAttribute('transform', 'scale(-1 1)');
+  all('.mb13 .flag', e => e.setAttribute('transform', 'rotate(-90 2884 530)')); thunk();
+  all('.gnomeBody', e => e.setAttribute('transform', 'scale(-1 1)'));
 }
 
 /* ---------- investigation ---------- */
@@ -682,7 +680,7 @@ async function finale() {
   await sleep(400); clearScribbles(); setSurprised(false);
   await narrate("A letter from tomorrow. A gnome with opinions. A handprint my size.");
   await narrate("I should go home. I should definitely go home.");
-  $('#weird').style.transition = 'opacity .5s'; $('#weird').setAttribute('opacity', 1); hum(); setSurprised(true);
+  all('.weird', w => { w.style.transition = 'opacity .5s'; w.setAttribute('opacity', 1); }); hum(); setSurprised(true);
   await narrate("…I'm coming back tomorrow.");
   $('#card').classList.remove('show'); await sleep(700);
   $('#end').classList.remove('hidden');
@@ -712,7 +710,7 @@ async function story() {
 function reset() {
   seed = 7; found = 0; busy = false;
   state.offset = 0; state.walking = false; state.phase = 0; state.lastOffset = -1;
-  buildSky(); buildFar(); buildWorld(); buildGirl(); buildDoodles(); clearScribbles(); setSurprised(false);
+  buildArt(); buildDoodles(); clearScribbles(); setSurprised(false);
   $('#hint').textContent = 'Click things to investigate (0/4)'; $('#hint').classList.remove('show');
   $('#stage').classList.remove('investigate');
 }
