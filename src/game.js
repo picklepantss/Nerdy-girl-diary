@@ -250,7 +250,7 @@ function drawMavis(x) {
   const c = ctx,
     walk = G.gait,
     ph = G.phase,
-    bob = -Math.abs(Math.sin(ph)) * 5 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // steps, or breathing when she stands
+    bob = 122 * (1 - Math.cos(0.3 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // hips dip as both feet touch, rise over the planted foot; or breathing when she stands
   const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 3.6, j: 0.85, seed, ink: 1 }, o));
   const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.paper, w: 4.0, j: 0.85, seed, ink: 1 }, o));
   const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.8, gap: 11, w: 2.4, col, seed, ink: 1 }, o));
@@ -270,8 +270,8 @@ function drawMavis(x) {
   for (let i = 0; i < 2; i++) {
     const s = 300 + i * 20,
       p = ph + i * Math.PI,
-      a1 = Math.sin(p) * 0.42 * walk, // thigh swing
-      bend = Math.max(0, Math.sin(p + 1.9)) * 0.85 * walk, // shin folds back as the foot lifts
+      a1 = Math.sin(p) * 0.3 * walk, // thigh swing
+      bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.62 + 0.05) * walk, // knee folds only while the foot swings through; the planted leg stays nearly straight
       hx = i ? 7 : -7,
       hy = -134 + bob,
       kx = hx + Math.sin(a1) * 62,
@@ -300,12 +300,12 @@ function drawMavis(x) {
   c.translate(0, bob);
   // she leans into the walk a little and sways with each step
   c.translate(0, -134);
-  c.rotate(0.045 * walk + Math.sin(ph) * 0.018 * walk + Math.sin(G.t * 0.9) * 0.006);
+  c.rotate(0.018 * walk + Math.sin(ph) * 0.01 * walk + Math.sin(G.t * 0.9) * 0.006);
   c.translate(0, 134);
   // skirt with pleats, swinging a beat behind her legs
   c.save();
   c.translate(0, -184);
-  c.rotate(Math.sin(ph + 0.7) * 0.05 * walk + Math.sin(G.windT * 1.3) * 0.014);
+  c.rotate(Math.sin(ph + 0.7) * 0.03 * walk + Math.sin(G.windT * 1.3) * 0.014);
   c.translate(0, 184);
   const skirt = 'M-22 -184 C-26 -166 -33 -146 -40 -126 C-20 -119 20 -119 40 -127 C34 -147 28 -166 25 -184 C8 -188 -8 -188 -22 -184 Z';
   body(skirt, 340);
@@ -576,10 +576,10 @@ function frame(ts) {
   G.t += dt;
   if (G.walking) {
     // an unhurried walk: eases up to speed, slows into her last few steps
-    G.v = approach(G.v, G.target - G.mx < 45 ? 24 : 62, dt * 60);
+    G.v = approach(G.v, G.target - G.mx < 45 ? 22 : 50, dt * 50);
     G.mx = Math.min(G.target, G.mx + G.v * dt);
     const p0 = G.phase;
-    G.phase += G.v * dt * 0.075; // matched to her stride so her feet don't slide
+    G.phase += G.v * dt * 0.095; // matched to her stride so her feet don't slide
     if (Math.floor(p0 / Math.PI) !== Math.floor(G.phase / Math.PI)) footstep();
     if (G.mx >= G.target) {
       G.walking = false;
