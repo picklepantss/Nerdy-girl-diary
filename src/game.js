@@ -8,32 +8,36 @@ Pen.c = ctx;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- the street, in drawing units. ground level is y = 0, up is negative ----------
-const YH = -52, // where houses meet the lawn
+const YH = -52, // where trees stand on the lawn
+  HB = -96, // the houses sit further back, behind a deeper lawn...
+  HS = 1.3, // ...and are drawn bigger
   YS = -10, // top edge of the sidewalk
   YC = 16; // curb
 const X13 = 1720,
   STOP = X13 - 125,
   CAM13 = X13 - 15;
 const HOUSES = [
-  { x: 250, lit: [0, 3], roof: 0 },
-  { x: 610, lit: [1, 2, 3], roof: 1 },
-  { x: 970, lit: [0], roof: 0, flowers: true },
-  { x: 1330, lit: [1, 2], roof: 1 },
+  { x: X13 - 1840, lit: [0, 3], roof: 0 },
+  { x: X13 - 1380, lit: [1, 2, 3], roof: 1 },
+  { x: X13 - 920, lit: [0], roof: 0, flowers: true },
+  { x: X13 - 460, lit: [1, 2], roof: 1 },
   { x: X13, lit: [], roof: 0, n13: true },
-  { x: 2090, lit: [0, 2], roof: 1 }
+  { x: X13 + 460, lit: [0, 2], roof: 1 }
 ];
-const TREES = [430, 1150, 1530, 1905];
+const TREES = [X13 - 1610, X13 - 690, X13 - 230, X13 + 230];
+// a point drawn on a house (house units) to where it lands on the street
+const onHouse = (hx, lx, ly) => [hx + (lx - hx) * HS, HB + (ly - YH) * HS];
 const POLES = [70, 790, 1510, 2230];
 const HOT = {
   mailbox: [X13 - 85, -66, 26],
-  window: [X13 - 64, YH - 126, 32],
-  door: [X13 + 14, YH - 36, 36],
+  window: [...onHouse(X13, X13 - 64, YH - 126), 40],
+  door: [...onHouse(X13, X13 + 14, YH - 36), 44],
   gnome: [X13 + 96, -30, 24]
 };
 const TUFTS = [];
 {
   const r = mulberry(31);
-  for (let x = -200; x < 2500; x += 9 + r() * 22) TUFTS.push([x, YH + 8 + r() * (YS - YH - 12), r() < 0.5 ? 2 : 3, Math.floor(r() * 1e5)]);
+  for (let x = -200; x < 2500; x += 9 + r() * 22) TUFTS.push([x, HB + 8 + r() * (YS - HB - 12), r() < 0.5 ? 2 : 3, Math.floor(r() * 1e5)]);
 }
 
 const LEAVES = [];
@@ -75,8 +79,8 @@ function resize() {
   cvs.width = Math.round(W * DPR);
   cvs.height = Math.round(H * DPR);
   tall = H > W * 1.15;
-  K = clamp(Math.min(W / 300, H / 390), 0.7, 2.8);
-  GY = Math.round(H * (tall ? 0.71 : 0.76));
+  GY = Math.round(H * (tall ? 0.71 : 0.79));
+  K = clamp(Math.min(W / 300, GY / 455), 0.7, 2.8); // room for the whole house above the ground
   TSZ = clamp(Math.round(Math.min(W * 0.075, H * 0.06)), 22, 40);
   paper = makePaper(W, H, DPR);
   Hand.wc.clear();
@@ -89,6 +93,19 @@ const pencil = (pts, seed, o) => Pen.line(pts, Object.assign({ kind: 'pencil', w
 const chalk = (pts, seed, o) => Pen.line(pts, Object.assign({ w: 2.6, seed }, o));
 
 function drawHouse(h, i) {
+  const c = ctx, k0 = Pen.k, kk0 = Pen.k0;
+  c.save();
+  c.translate(h.x, HB);
+  c.scale(HS, HS);
+  c.translate(-h.x, -YH);
+  Pen.k = k0 * HS;
+  Pen.k0 = kk0 * HS;
+  houseBody(h, i);
+  Pen.k = k0;
+  Pen.k0 = kk0;
+  c.restore();
+}
+function houseBody(h, i) {
   const x = h.x,
     s = 1000 * (i + 1),
     top = YH - 172,
@@ -160,16 +177,16 @@ function drawHouse(h, i) {
 
 function drawTree(x, i) {
   const s = 20000 + i * 100;
-  const trunk = [x - 7, YH + 14, x - 4, YH - 80, x + 5, YH - 80, x + 8, YH + 14];
+  const trunk = [x - 9, YH + 14, x - 5, YH - 112, x + 6, YH - 112, x + 10, YH + 14];
   Pen.fill(trunk, COL.shade2);
-  pencil([x - 7, YH + 14, x - 4, YH - 80], s + 1, { w: 1.5 });
-  pencil([x + 8, YH + 14, x + 5, YH - 80], s + 2, { w: 1.5 });
+  pencil([x - 9, YH + 14, x - 5, YH - 112], s + 1, { w: 1.5 });
+  pencil([x + 10, YH + 14, x + 6, YH - 112], s + 2, { w: 1.5 });
   Pen.hatch(trunk, { gap: 5, slant: 0.4, w: 0.9, kind: 'pencil', seed: s + 3, al: 0.5 });
   const sw = Math.sin(G.windT * 0.8 + i * 1.7) * 2.4;
-  const top = Pen.oval(x + sw, YH - 128, 56, 54, 18, s + 4, 0.16);
+  const top = Pen.oval(x + sw, YH - 176, 74, 70, 18, s + 4, 0.16);
   Pen.shape(top, { fill: COL.shade2, w: 2.2, col: COL.pencil, seed: s + 5 });
-  [[-20, -6, 16], [12, -14, 18], [-4, 14, 15], [24, 10, 12]].forEach(([dx, dy, r], k) =>
-    pencil(Pen.arc(x + sw * 1.3 + dx, YH - 128 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
+  [[-26, -8, 21], [16, -18, 23], [-5, 18, 19], [31, 13, 16]].forEach(([dx, dy, r], k) =>
+    pencil(Pen.arc(x + sw * 1.3 + dx, YH - 176 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
   );
 }
 
@@ -456,16 +473,16 @@ function draw() {
   // low sun, far off
   world(0.12);
   const sunX = W / K * 0.72 + left * 0.12 + 40;
-  Pen.glow(sunX, -150, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
+  Pen.glow(sunX, -330, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
   // two birds, a long way off
   for (let b = 0; b < 2; b++) {
     const bx = sunX - 190 + ((G.t * (7 + b * 3) + b * 150) % 420),
-      by = -215 + b * 26 + Math.sin(G.t * 0.7 + b) * 5,
+      by = -395 + b * 26 + Math.sin(G.t * 0.7 + b) * 5,
       fl = Math.sin(G.t * 7 + b * 2) * 4;
     pencil([bx - 7, by - fl, bx, by, bx + 7, by - fl], 45 + b, { w: 1.2, al: 0.8 });
   }
-  pencil(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
-  Pen.hatch(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
+  pencil(Pen.oval(sunX, -330, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
+  Pen.hatch(Pen.oval(sunX, -330, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
   // far rooftops and trees, faint
   world(0.45);
   Pen.fade = 0.4;
@@ -475,8 +492,8 @@ function draw() {
       w = 60 + r() * 30,
       h = 30 + r() * 18;
     if (!vis(x, 100, 0.45)) continue;
-    if (i % 3 === 2) pencil(Pen.oval(x, YH - 26, 26, 24, 12, 60 + i, 0.2), 4000 + i, { close: true });
-    else pencil([x - w / 2, YH, x - w / 2, YH - h, x, YH - h - 22, x + w / 2, YH - h, x + w / 2, YH], 4000 + i);
+    if (i % 3 === 2) pencil(Pen.oval(x, HB - 26, 26, 24, 12, 60 + i, 0.2), 4000 + i, { close: true });
+    else pencil([x - w / 2, HB, x - w / 2, HB - h, x, HB - h - 22, x + w / 2, HB - h, x + w / 2, HB], 4000 + i);
   }
   Pen.fade = 1;
 
@@ -495,14 +512,14 @@ function draw() {
       }
     }
     if (!vis(x, 30)) return;
-    pencil([x - 3, YH + 12, x - 2, -262], 5000 + i * 3, { w: 1.6 });
-    pencil([x + 3, YH + 12, x + 2, -262], 5001 + i * 3, { w: 1.6 });
+    pencil([x - 3, HB + 2, x - 2, -262], 5000 + i * 3, { w: 1.6 });
+    pencil([x + 3, HB + 2, x + 2, -262], 5001 + i * 3, { w: 1.6 });
     pencil([x - 20, -252, x + 20, -253], 5002 + i * 3, { w: 2 });
   });
-  HOUSES.forEach((h, i) => vis(h.x, 160) && drawHouse(h, i));
+  HOUSES.forEach((h, i) => vis(h.x, 220) && drawHouse(h, i));
+  pencil([left - 20, HB, left + W / K + 20, HB + 0.5], 6000, { w: 1.2, al: 0.8, still: true });
   TREES.forEach((x, i) => vis(x, 70) && drawTree(x, i));
   // lawn line, grass
-  pencil([left - 20, YH, left + W / K + 20, YH + 0.5], 6000, { w: 1.2, al: 0.8, still: true });
   for (const [tx, ty, n, sd] of TUFTS) {
     if (!vis(tx, 6)) continue;
     const dead = Math.abs(tx - X13) < 150;
@@ -793,7 +810,7 @@ async function story() {
   await arrive;
   G.camTo = CAM13;
   await say("And then there's number 13.");
-  await note({ kind: 'circle', x: X13, y: YH + 22, rx: 140, ry: 16 });
+  await note({ kind: 'circle', x: X13, y: (HB + YS) / 2, rx: 150, ry: 30 });
   await say("Nobody has lived here since before I was born. The grass isn't dead. It just… never grows.");
   G.notes = [];
   // the strange thing: the breeze drops first
