@@ -428,8 +428,9 @@ function drawMavis(x) {
   ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.6 });
   ink('M-10 -293 L-18 -290', 397, { w: 2.0 });
   // nose: just the nostril under the tip, and a soft line where it meets her cheek
-  ink('M35.5 -272.5 C38 -270.5 41 -270.5 42.5 -272.5', 403, { w: 1.7 });
-  ink('M31 -284 C30 -280 30 -277 32 -275', 404, { w: 1.3, al: 0.55 });
+  // a proper cartoon nose: a line drops from under the glasses and hooks round into the tip
+  ink('M24 -279 C24 -275 25 -271 29 -269.5 C32.5 -268.5 35.5 -270 35 -273', 403, { w: 2.5 });
+  ink('M27.5 -272.5 C28.5 -271.3 30 -271 31 -271.8', 404, { w: 1.4, al: 0.8 }); // nostril
   // brows and mouth
   if (G.surprised) {
     ink('M-7 -309 Q2 -315 10 -310', 398, { w: 2.2 });
