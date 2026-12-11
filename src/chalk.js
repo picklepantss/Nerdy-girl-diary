@@ -39,19 +39,20 @@ function strHash(s) {
 
 const COL = {
   paper: '#8b6342', // brown notebook paper
-  dark: '#24160d', // the inside of a person: near black
-  skin: '#24160d',
-  jean: '#24160d',
-  shade: '#775235', // houses and trees: quiet shapes a little darker than the page
-  shade2: '#674529', // roofs, doors
-  road: '#5d3f28',
+  // just two colours: the page, and white lines on it. every fill is the page itself
+  dark: '#8b6342',
+  skin: '#8b6342',
+  jean: '#8b6342',
+  shade: '#8b6342',
+  shade2: '#8b6342',
+  road: '#8b6342',
   chalk: '#f6efe2',
-  pencil: '#ead9bf',
-  green: '#b9d98c',
-  blue: '#a9d3e6',
-  gold: '#f2d77c',
-  dad: '#e8837a',
-  toby: '#eaa05a',
+  pencil: '#f6efe2',
+  green: '#f6efe2',
+  blue: '#f6efe2',
+  gold: '#f6efe2',
+  dad: '#f6efe2',
+  toby: '#f6efe2',
   warm: '255,214,150' // evening light in windows
 };
 // one colour per person: cleo sage green, jess blue, her dad red flannel. gold is only ever you
@@ -250,6 +251,7 @@ const Pen = {
   },
   // scribbled shading inside a shape: slanted strokes, like filling in with the side of the chalk
   hatch(pts, o) {
+    return; // no shading: outlines only
     o = o || {};
     const c = this.c,
       gap = o.gap || 3.2,
@@ -325,6 +327,7 @@ const Pen = {
   },
   // a soft smudge of light, as if rubbed in with a finger
   glow(x, y, rx, ry, al, col) {
+    return; // no glows: outlines only
     const c = this.c;
     c.save();
     c.translate(x, y);
@@ -511,32 +514,6 @@ function makePaper(w, h, dpr) {
     );
     x.stroke();
   }
-  // notebook: ruled lines, a margin line, punched holes
-  const gap = Math.round(34 * dpr);
-  x.strokeStyle = 'rgba(250,238,215,.12)';
-  x.lineWidth = Math.max(1, dpr * 0.9);
-  for (let y = gap; y < g.height; y += gap) {
-    x.beginPath();
-    x.moveTo(0, y + 0.5);
-    x.lineTo(g.width, y + 0.5);
-    x.stroke();
-  }
-  const mx = Math.round(Math.max(30 * dpr, g.width * 0.07));
-  x.strokeStyle = 'rgba(245,170,150,.3)';
-  x.beginPath();
-  x.moveTo(mx, 0);
-  x.lineTo(mx, g.height);
-  x.stroke();
-  const hr = 6.5 * dpr;
-  for (let y = gap * 1.5; y < g.height; y += gap * 3) {
-    x.fillStyle = 'rgba(30,16,8,.85)';
-    x.beginPath();
-    x.arc(mx * 0.45, y, hr, 0, TAU);
-    x.fill();
-    x.strokeStyle = 'rgba(255,240,215,.18)';
-    x.lineWidth = dpr;
-    x.stroke();
-  }
   // the edges of the page fall away
   const v = x.createRadialGradient(
     g.width / 2,
@@ -547,7 +524,7 @@ function makePaper(w, h, dpr) {
     Math.hypot(g.width, g.height) * 0.62
   );
   v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(1, 'rgba(45,24,10,.5)');
+  v.addColorStop(1, 'rgba(45,24,10,.3)');
   x.fillStyle = v;
   x.fillRect(0, 0, g.width, g.height);
   return g;
