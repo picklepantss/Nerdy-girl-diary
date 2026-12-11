@@ -15,20 +15,20 @@ const X13 = 1720,
   STOP = X13 - 125,
   CAM13 = X13 - 15;
 const HOUSES = [
-  { x: 250, lit: [0, 3], roof: 0 },
-  { x: 610, lit: [1, 2, 3], roof: 1 },
-  { x: 970, lit: [0], roof: 0, flowers: true },
-  { x: 1330, lit: [1, 2], roof: 1 },
-  { x: X13, lit: [], roof: 0, n13: true },
-  { x: 2090, lit: [0, 2], roof: 1 }
+  { x: 250, w: 256, st: 2, roof: 'gable', lit: [0, 3] },
+  { x: 600, w: 220, st: 1, roof: 'side', lit: [1], garage: true },
+  { x: 970, w: 250, st: 2, roof: 'side', lit: [0, 2], porch: true, flowers: true },
+  { x: 1330, w: 200, st: 2, roof: 'gable', lit: [1, 2], fence: true, attic: true },
+  { x: X13, w: 256, st: 2, roof: 'gable', lit: [], n13: true },
+  { x: 2090, w: 236, st: 1, roof: 'side', lit: [0, 1], porch: true }
 ];
-const TREES = [430, 1150, 1530, 1905];
+const TREES = [430, 1150, 1530, 1900]; // the one by number 13 is dead
 const POLES = [70, 790, 1510, 2230];
 const HOT = {
   mailbox: [X13 - 85, -66, 26],
   window: [X13 - 64, YH - 126, 32],
   door: [X13 + 14, YH - 36, 36],
-  gnome: [X13 + 96, -30, 24]
+  gnome: [X13 + 66, -30, 24]
 };
 const TUFTS = [];
 {
@@ -39,7 +39,7 @@ const TUFTS = [];
 const LEAVES = [];
 {
   const r = mulberry(88);
-  for (let i = 0; i < 11; i++) LEAVES.push({ x: r() * 2000, y: -210 + r() * 205, sp: 16 + r() * 26, w: 0.9 + r() * 1.4, rot: 1.5 + r() * 3, ph: r() * 9, seed: 950 + i, col: [COL.toby, COL.gold, COL.toby, COL.green][i % 4] });
+  for (let i = 0; i < 11; i++) LEAVES.push({ x: r() * 2000, y: -210 + r() * 205, sp: 16 + r() * 26, w: 0.9 + r() * 1.4, rot: 1.5 + r() * 3, ph: r() * 9, seed: 950 + i, col: [COL.toby, COL.gold, COL.toby, COL.dad][i % 4] });
 }
 
 const G = {
@@ -75,8 +75,10 @@ function resize() {
   cvs.width = Math.round(W * DPR);
   cvs.height = Math.round(H * DPR);
   tall = H > W * 1.15;
-  K = clamp(Math.min(W / 300, H / 390), 0.7, 2.8);
-  GY = Math.round(H * (tall ? 0.71 : 0.76));
+  // fill the page: on a phone the street gets big and sits a little high so the roofs reach the top,
+  // leaving room underneath for the writing. on a wide screen, the whole house and its chimney fit
+  K = tall ? clamp(Math.min(W / 240, H / 470), 0.7, 2.8) : clamp(Math.min(W / 300, (H * 0.68) / 330), 0.7, 2.8);
+  GY = Math.round(H * (tall ? 0.65 : 0.75));
   TSZ = clamp(Math.round(Math.min(W * 0.075, H * 0.06)), 22, 40);
   paper = makePaper(W, H, DPR);
   Hand.wc.clear();
@@ -88,95 +90,275 @@ const rect = (x, y, w, h) => [x, y, x + w, y, x + w, y + h, x, y + h];
 const pencil = (pts, seed, o) => Pen.line(pts, Object.assign({ kind: 'pencil', w: 1.3, seed }, o));
 const chalk = (pts, seed, o) => Pen.line(pts, Object.assign({ w: 2.6, seed }, o));
 
+// a scalloped puff: the edge of a bush or a tree's leaves
+function puff(cx, cy, r, bumps, seed) {
+  const pts = [], rr = mulberry(seed), off = rr() * 3;
+  for (let i = 0; i < bumps * 5; i++) {
+    const t = (i / (bumps * 5)) * TAU;
+    const k = 0.86 + 0.18 * Math.abs(Math.sin((t * bumps) / 2 + off)) + (rr() - 0.5) * 0.03;
+    pts.push(cx + Math.cos(t) * r * k, cy + Math.sin(t) * r * k * 0.92);
+  }
+  return pts;
+}
+// several puffs drawn as one leafy mass: outlines first, then fills over the inside lines,
+// so only the outside edge is left, like one confident silhouette
+function foliage(list, seed, o) {
+  o = o || {};
+  const ps = list.map(([x, y, r], k) => puff(x, y, r, r > 24 ? 7 : 5, seed + k));
+  ps.forEach((p, k) => pencil(p, seed + 20 + k, { close: true, w: o.w || 3.4, col: o.col }));
+  ps.forEach(p => Pen.fill(p, o.fill || COL.shade2));
+  // shade the underside with a few loose strokes
+  ps.forEach((p, k) => {
+    if (list[k][1] < o.under) return;
+    Pen.hatch(p, { gap: 10, slant: -0.25, w: 0.9, kind: 'pencil', seed: seed + 40 + k, al: 0.16 });
+  });
+  // little leaf scallops inside
+  list.forEach(([x, y, r], k) => {
+    if (r < 18) return;
+    pencil(Pen.arc(x - r * 0.25, y - r * 0.1, r * 0.32, r * 0.22, Math.PI * 0.1, Math.PI * 0.9, 6), seed + 60 + k, { w: 1, al: 0.5 });
+  });
+}
+
+function drawWindow(wx, wy, ww, wh, on, s, o) {
+  o = o || {};
+  const r = rect(wx, wy, ww, wh);
+  if (on) {
+    Pen.glow(wx + ww / 2, wy + wh / 2, ww * 1.6, wh * 1.3, 0.19 + 0.04 * Math.sin(G.t * 1.1 + s), COL.warm);
+    Pen.fill(r, 'rgb(226,184,118)', 0.9);
+    Pen.hatch(r, { gap: 6, slant: 0.5, w: 1.1, col: COL.gold, seed: s + 70, al: 0.5 });
+  } else Pen.fill(r, COL.dark, 0.62);
+  if (o.inside) o.inside();
+  pencil(r, s + 10, { close: true, w: 1.6 });
+  if (!o.broken) {
+    pencil([wx + ww / 2, wy, wx + ww / 2, wy + wh], s + 20, { w: 1 });
+    pencil([wx, wy + wh / 2, wx + ww, wy + wh / 2], s + 30, { w: 1 });
+  } else {
+    // a star of cracks where something went through the glass
+    const cx = wx + ww * 0.62, cy = wy + wh * 0.38;
+    [[-18, -14], [14, -16], [16, 12], [-10, 20], [-20, 4]].forEach(([dx, dy], q) => pencil([cx, cy, cx + dx * 0.5 + 2, cy + dy * 0.5 - 1, cx + dx, cy + dy], s + 31 + q, { w: 0.9 }));
+  }
+  pencil([wx - 4, wy + wh + 3, wx + ww + 4, wy + wh + 3], s + 35, { w: 1.4 });
+  if (o.shutters) {
+    [wx - 13, wx + ww + 3].forEach((sx, q) => {
+      Pen.shape(rect(sx, wy, 10, wh), { fill: COL.shade2, kind: 'pencil', w: 1.2, seed: s + 37 + q });
+      for (let l = 1; l < 5; l++) pencil([sx + 2, wy + (wh * l) / 5, sx + 8, wy + (wh * l) / 5], s + 40 + l + q * 5, { w: 0.8, al: 0.6 });
+    });
+  }
+}
+
 function drawHouse(h, i) {
   const x = h.x,
     s = 1000 * (i + 1),
-    top = YH - 172,
+    hw = h.w / 2,
+    ht = h.st === 2 ? 172 : 104,
+    top = YH - ht,
     dark = h.n13;
-  // chimney, wall, roof
-  Pen.shape(rect(x + 62, top - 78, 22, 50), { fill: COL.shade, kind: 'pencil', w: 1.3, seed: s + 1 });
-  Pen.shape(rect(x - 128, top, 256, 172), { fill: dark ? COL.shade2 : COL.shade, kind: 'pencil', w: 1.5, seed: s + 2 });
-  const roof = [x - 146, top + 2, x, top - 86, x + 146, top + 2];
-  Pen.shape(roof, { fill: COL.shade2, kind: 'pencil', w: 1.6, seed: s + 3 });
-  if (h.roof || dark) Pen.hatch(roof, { gap: 7, slant: 0.7, w: 1, kind: 'pencil', seed: s + 40, al: 0.45 });
-  else for (let r = 0; r < 3; r++) pencil([x - 100 + r * 30, top - 14 - r * 22, x + 100 - r * 30, top - 15 - r * 22], s + 60 + r, { al: 0.5, w: 1 });
-  // a few boards
-  pencil([x - 122, top + 60, x - 70, top + 61], s + 5, { al: 0.45, w: 1 });
-  pencil([x + 60, top + 118, x + 122, top + 117], s + 6, { al: 0.45, w: 1 });
-  // windows
-  [
-    [x - 86, top + 22],
-    [x + 44, top + 22],
-    [x - 86, top + 96],
-    [x + 44, top + 96]
-  ].forEach(([wx, wy], k) => {
-    const on = h.lit.includes(k) && !G.flick,
-      r = rect(wx, wy, 42, 48);
-    const weird = dark && k === 0 && G.weird > 0.01;
-    if (on) {
-      Pen.glow(wx + 21, wy + 24, 70, 62, 0.19 + 0.04 * Math.sin(G.t * 1.1 + s + k * 2), COL.warm);
-      Pen.fill(r, 'rgb(226,184,118)', 0.9);
-      Pen.hatch(r, { gap: 6, slant: 0.5, w: 1.1, col: COL.gold, seed: s + 70 + k * 5, al: 0.5 });
-    } else Pen.fill(r, COL.dark, 0.55);
-    if (weird) {
-      Pen.glow(wx + 21, wy + 24, 95, 85, 0.45 * G.weird, '190,255,150');
-      Pen.fill(r, 'rgb(196,246,160)', G.weird);
-      // somebody in there
-      Pen.fill(Pen.oval(wx + 21, wy + 22, 7, 8, 10, 5), COL.dark, G.weird);
-      Pen.fill([wx + 8, wy + 48, wx + 12, wy + 33, wx + 30, wy + 33, wx + 34, wy + 48], COL.dark, G.weird);
-      const a = -1.2 + Math.sin(G.wave) * 0.5;
-      Pen.line([wx + 30, wy + 36, wx + 30 + Math.cos(a) * 13, wy + 36 + Math.sin(a) * 13], { w: 3, col: COL.dark, kind: 'pencil', seed: 9, al: G.weird, still: true });
-    }
-    pencil(r, s + 10 + k, { close: true, w: 1.4 });
-    pencil([wx + 21, wy, wx + 21, wy + 48], s + 20 + k, { w: 1 });
-    pencil([wx, wy + 24, wx + 42, wy + 24], s + 30 + k, { w: 1 });
-    pencil([wx - 4, wy + 51, wx + 46, wy + 51], s + 35 + k, { w: 1.2 });
-  });
-  // door, step
-  const door = [x - 4, YH, x - 4, YH - 58, x + 4, YH - 68, x + 24, YH - 68, x + 32, YH - 58, x + 32, YH];
-  Pen.shape(door, { fill: COL.dark, fal: dark ? 0.8 : 0.5, kind: 'pencil', w: 1.4, seed: s + 7 });
-  Pen.dot(x + 26, YH - 30, 1.6, COL.pencil, 0.9);
-  pencil(rect(x - 12, YH - 4, 52, 6), s + 8, { close: true, w: 1.2 });
+  const c = ctx;
+  c.save();
   if (dark) {
+    // number 13 has settled crooked into the ground
+    c.translate(x, YH);
+    c.rotate(-0.022);
+    c.translate(-x, -YH);
+  }
+  // chimney
+  if (h.roof === 'gable') {
+    c.save();
+    c.translate(x + hw * 0.55, top - 30);
+    if (dark) c.rotate(0.12);
+    Pen.shape(rect(-11, -48, 22, 50), { fill: COL.shade, kind: 'pencil', w: 1.5, seed: s + 1 });
+    pencil([-14, -48, 14, -49], s + 4, { w: 2 });
+    if (dark) pencil([-4, -26, 3, -20, 0, -12], s + 3, { w: 0.9, al: 0.8 });
+    c.restore();
+  }
+  // walls
+  const wall = rect(x - hw, top, h.w, ht);
+  Pen.shape(wall, { fill: dark ? '#5a3b22' : COL.shade, kind: 'pencil', w: 1.7, seed: s + 2 });
+  // siding: a few short clapboard lines near the corners, not right across
+  const siding = dark ? 0 : 3;
+  for (let r = 0; r < siding; r++) {
+    const yy = top + 16 + r * 13;
+    pencil([x - hw + 4, yy, x - hw + 26 - r * 5, yy + 0.5], s + 110 + r, { w: 0.9, al: 0.45 });
+    pencil([x + hw - 30 + r * 6, YH - 14 - r * 13, x + hw - 4, YH - 14 - r * 13], s + 115 + r, { w: 0.9, al: 0.45 });
+  }
+  // roof
+  let roof;
+  if (h.roof === 'gable') {
+    const peak = 86 * (h.w / 256);
+    if (dark) {
+      // a sagging ridge: both slopes bow in
+      roof = [x - hw - 18, top + 4];
+      for (let q = 1; q <= 8; q++) roof.push(lerp(x - hw - 18, x + 6, q / 8), lerp(top + 4, top - peak + 4, q / 8) + Math.sin((q / 8) * Math.PI) * 9);
+      for (let q = 1; q <= 8; q++) roof.push(lerp(x + 6, x + hw + 18, q / 8), lerp(top - peak + 4, top + 10, q / 8) + Math.sin((q / 8) * Math.PI) * 11);
+    } else roof = [x - hw - 18, top + 2, x, top - peak, x + hw + 18, top + 2];
+    Pen.shape(roof, { fill: COL.shade2, kind: 'pencil', w: 1.8, seed: s + 3 });
+    Pen.hatch(roof, { gap: dark ? 9 : 7, slant: 0.7, w: 1, kind: 'pencil', seed: s + 40, al: 0.4 });
+    if (h.attic) {
+      Pen.fill(Pen.oval(x, top - peak * 0.42, 11, 11, 14, 1), COL.dark, 0.6);
+      pencil(Pen.oval(x, top - peak * 0.42, 11, 11, 14, 1), s + 45, { close: true, w: 1.4 });
+      pencil([x - 11, top - peak * 0.42, x + 11, top - peak * 0.42], s + 46, { w: 0.9 });
+    }
+  } else {
+    // seen side-on: a long roof with shingle rows
+    const rh = h.st === 2 ? 58 : 46;
+    roof = [x - hw - 16, top + 2, x - hw + 26, top - rh, x + hw - 26, top - rh, x + hw + 16, top + 2];
+    Pen.shape(roof, { fill: COL.shade2, kind: 'pencil', w: 1.8, seed: s + 3 });
+    for (let r = 1; r < 4; r++) {
+      const yy = top + 2 - (rh * r) / 4;
+      pencil([x - hw - 16 + (42 * r) / 4 + 4, yy, x + hw + 16 - (42 * r) / 4 - 4, yy + 0.5], s + 60 + r, { w: 1, al: 0.5 });
+    }
+  }
+  if (dark) {
+    // holes where shingles blew off, and a gutter hanging loose
+    [[-50, -22], [34, -34]].forEach(([dx, dy], q) => Pen.fill(Pen.oval(x + dx, top + dy, 9, 5, 8, 70 + q, 0.5), COL.dark, 0.85));
+  }
+  // windows
+  const cols = h.w > 230 ? [-hw + 42, hw - 84] : [-hw + 30, hw - 72],
+    rows = h.st === 2 ? [top + 22, top + 96] : [top + 26];
+  let k = 0;
+  for (const wy of rows)
+    for (const cx of cols) {
+      const on = h.lit.includes(k) && !G.flick,
+        wx = x + cx;
+      const weird = dark && k === 0 && G.weird > 0.01;
+      drawWindow(wx, wy, 42, 48, on, s + k * 5, {
+        shutters: !dark && h.st === 1,
+        broken: dark && k === 1,
+        inside: weird
+          ? () => {
+              Pen.glow(wx + 21, wy + 24, 95, 85, 0.45 * G.weird, '190,255,150');
+              Pen.fill(rect(wx, wy, 42, 48), 'rgb(196,246,160)', G.weird);
+              // somebody in there
+              Pen.fill(Pen.oval(wx + 21, wy + 22, 7, 8, 10, 5), COL.dark, G.weird);
+              Pen.fill([wx + 8, wy + 48, wx + 12, wy + 33, wx + 30, wy + 33, wx + 34, wy + 48], COL.dark, G.weird);
+              const a = -1.2 + Math.sin(G.wave) * 0.5;
+              Pen.line([wx + 30, wy + 36, wx + 30 + Math.cos(a) * 13, wy + 36 + Math.sin(a) * 13], { w: 3, col: COL.dark, kind: 'pencil', seed: 9, al: G.weird, still: true });
+            }
+          : null
+      });
+      if (dark && k === 3) {
+        // boarded up
+        [[-4, 8, 46, 22], [-4, 30, 46, 16]].forEach(([a1, b1, a2, b2], q) => {
+          const bd = limb([[wx + a1, wy + b1], [wx + a2, wy + b2]], [7, 7]);
+          Pen.shape(bd, { fill: COL.shade, kind: 'pencil', w: 1.3, seed: s + 80 + q });
+          Pen.dot(wx + a1 + 4, wy + b1 + (b2 - b1) * 0.08, 1.1, COL.pencil, 0.8);
+        });
+      }
+      if (dark && k < 2) pencil([wx + 10 + k * 18, wy + 52, wx + 9 + k * 18, wy + 70 + k * 6], s + 84 + k, { w: 0.9, al: 0.35 }); // rust drips
+      k++;
+    }
+  // door, step
+  const dx = h.st === 1 ? -8 : -4,
+    door = [x + dx, YH, x + dx, YH - 58, x + dx + 8, YH - 68, x + dx + 28, YH - 68, x + dx + 36, YH - 58, x + dx + 36, YH];
+  Pen.shape(door, { fill: COL.dark, fal: dark ? 0.85 : 0.55, kind: 'pencil', w: 1.6, seed: s + 7 });
+  Pen.dot(x + dx + 30, YH - 30, 1.6, COL.pencil, 0.9);
+  pencil(rect(x + dx - 8, YH - 4, 52, 6), s + 8, { close: true, w: 1.3 });
+  if (dark) {
+    pencil([x + dx + 4, YH - 4, x + dx + 14, YH + 1, x + dx + 12, YH + 2], s + 13, { w: 0.9 }); // cracked step
     Pen.fill(rect(x - 34, YH - 96, 22, 14), COL.shade);
     pencil(rect(x - 34, YH - 96, 22, 14), s + 9, { close: true, w: 1.1 });
     Pen.k = Pen.k0;
     Hand.write(ctx, '13', x - 23, YH - 85, 13, null, { kind: 'pencil', align: 'center', seed: 4 });
-    // a shutter hanging off
+    // a shutter hanging off by one hinge
     pencil([x + 90, top + 94, x + 100, top + 96, x + 90, top + 148, x + 80, top + 146], s + 50, { close: true, w: 1.2 });
   }
-  // bushes
-  [x - 104, x + 104].forEach((bx, k) => {
-    const b = Pen.oval(bx, YH - 10, 26, 14, 12, s + 90 + k, 0.25);
-    Pen.shape(b, { fill: COL.shade2, kind: 'pencil', w: 1.4, seed: s + 92 + k });
-    pencil(Pen.arc(bx - 6, YH - 10, 7, 5, Math.PI, TAU, 6), s + 94 + k, { w: 1, al: 0.6 });
+  if (h.porch) {
+    // a little porch roof on two posts
+    const p0 = x + dx - 22,
+      p1 = x + dx + 58;
+    pencil([p0, YH, p0, YH - 76], s + 120, { w: 1.6 });
+    pencil([p1, YH, p1, YH - 76], s + 121, { w: 1.6 });
+    Pen.shape([p0 - 10, YH - 74, p0 + 4, YH - 90, p1 - 4, YH - 90, p1 + 10, YH - 74], { fill: COL.shade2, kind: 'pencil', w: 1.6, seed: s + 122 });
+    for (let r = 0; r < 4; r++) pencil([p0 + 4 + r * 6, YH - 22, p0 + 4 + r * 6, YH - 4], s + 125 + r, { w: 0.9, al: 0.7 });
+    pencil([p0, YH - 24, p0 + 26, YH - 24], s + 130, { w: 1 });
+  }
+  if (h.garage) {
+    const gx = x + hw,
+      gw = 92,
+      gt = YH - 80;
+    Pen.shape(rect(gx, gt, gw, 80), { fill: COL.shade, kind: 'pencil', w: 1.6, seed: s + 140 });
+    Pen.shape([gx - 4, gt + 2, gx + 8, gt - 26, gx + gw - 8, gt - 26, gx + gw + 6, gt + 2], { fill: COL.shade2, kind: 'pencil', w: 1.6, seed: s + 141 });
+    const d = rect(gx + 12, gt + 18, gw - 24, 62);
+    Pen.fill(d, COL.dark, 0.35);
+    pencil(d, s + 142, { close: true, w: 1.3 });
+    for (let r = 1; r < 4; r++) pencil([gx + 13, gt + 18 + r * 15.5, gx + gw - 13, gt + 18 + r * 15.5], s + 143 + r, { w: 0.9, al: 0.7 });
+  }
+  c.restore();
+  // bushes (dead twigs at number 13)
+  [x - hw + 24, x + hw - 24].forEach((bx, q) => {
+    if (h.garage && q) return;
+    if (dark) {
+      for (let t = 0; t < 5; t++) pencil([bx + (t - 2) * 5, YH + 2, bx + (t - 2) * 10, YH - 18 - (t % 2) * 8, bx + (t - 2) * 13 + 4, YH - 24 - (t % 2) * 6], s + 90 + q * 9 + t, { w: 1 });
+      return;
+    }
+    foliage([[bx - 12, YH - 8, 15], [bx + 10, YH - 10, 17], [bx, YH - 20, 15]], s + 200 + q * 100, { w: 2.6, under: YH - 12 });
   });
   if (h.flowers) for (let f = 0; f < 6; f++) {
     const fx = x - 60 + f * 14;
     pencil([fx, YH + 10, fx + 1, YH + 1], s + 100 + f, { w: 1 });
-    Pen.dot(fx + 1, YH - 1, 2.6, [COL.dad, COL.gold, COL.blue][f % 3], 0.95);
+    Pen.dot(fx + 1, YH - 1, 2.6, [COL.dad, COL.gold, COL.toby][f % 3], 0.95);
+  }
+}
+
+// a picket fence along the front of the lawn; number 13's is missing teeth
+function drawFence(x0, x1, seed, broken) {
+  const y = YH + 26;
+  pencil([x0, y - 10, x1, y - 10.5], seed, { w: 1.2 });
+  pencil([x0, y - 22, x1, y - 22.5], seed + 1, { w: 1.2 });
+  const r = mulberry(seed);
+  for (let px = x0, n = 0; px <= x1; px += 11, n++) {
+    const gone = broken && r() < 0.3;
+    if (gone) continue;
+    const lean = broken && r() < 0.3 ? (r() - 0.5) * 10 : 0;
+    const pk = [px - 3, y, px - 3 + lean, y - 28, px + lean, y - 33, px + 3 + lean, y - 28, px + 3, y];
+    Pen.shape(pk, { fill: COL.shade, kind: 'pencil', w: 1.1, seed: seed + 10 + n });
   }
 }
 
 function drawTree(x, i) {
-  const s = 20000 + i * 100;
-  const trunk = [x - 7, YH + 14, x - 4, YH - 80, x + 5, YH - 80, x + 8, YH + 14];
-  Pen.fill(trunk, COL.shade2);
-  pencil([x - 7, YH + 14, x - 4, YH - 80], s + 1, { w: 1.5 });
-  pencil([x + 8, YH + 14, x + 5, YH - 80], s + 2, { w: 1.5 });
-  Pen.hatch(trunk, { gap: 5, slant: 0.4, w: 0.9, kind: 'pencil', seed: s + 3, al: 0.5 });
-  const sw = Math.sin(G.windT * 0.8 + i * 1.7) * 2.4;
-  const top = Pen.oval(x + sw, YH - 128, 56, 54, 18, s + 4, 0.16);
-  Pen.shape(top, { fill: COL.shade2, w: 2.2, col: COL.pencil, seed: s + 5 });
-  [[-20, -6, 16], [12, -14, 18], [-4, 14, 15], [24, 10, 12]].forEach(([dx, dy, r], k) =>
-    pencil(Pen.arc(x + sw * 1.3 + dx, YH - 128 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
+  const s = 20000 + i * 100,
+    dead = Math.abs(x - X13) < 200 && x > X13;
+  const sw = dead ? Math.sin(G.windT * 0.5 + i) * 0.6 : Math.sin(G.windT * 0.8 + i * 1.7) * 2.4;
+  // trunk that flares at the root and forks
+  const trunk = [x - 10, YH + 14, x - 6, YH - 50, x - 16 + sw * 0.4, YH - 96, x - 9 + sw * 0.4, YH - 98, x, YH - 66, x + 8 + sw * 0.4, YH - 104, x + 15 + sw * 0.4, YH - 100, x + 7, YH - 50, x + 12, YH + 14];
+  Pen.shape(trunk, { fill: COL.shade2, kind: 'pencil', w: 1.8, seed: s + 1 });
+  pencil([x - 3, YH - 20, x - 2, YH - 40], s + 2, { w: 0.9, al: 0.6 });
+  pencil([x + 3, YH - 4, x + 4, YH - 14], s + 3, { w: 0.9, al: 0.6 });
+  if (dead) {
+    // bare, black branches
+    const br = (x0, y0, a, L, d, sd) => {
+      const x1 = x0 + Math.cos(a) * L + sw * (3 - d),
+        y1 = y0 + Math.sin(a) * L;
+      pencil([x0, y0, lerp(x0, x1, 0.5) + Math.sin(sd) * 3, lerp(y0, y1, 0.5), x1, y1], sd, { w: Math.max(0.9, 2.6 - d * 0.6) });
+      if (d < 3) {
+        br(x1, y1, a - 0.45 - (sd % 3) * 0.05, L * 0.66, d + 1, sd * 3 + 1);
+        br(x1, y1, a + 0.4 + (sd % 2) * 0.08, L * 0.6, d + 1, sd * 3 + 2);
+      }
+    };
+    br(x - 12, YH - 96, -2.1, 36, 0, s + 7);
+    br(x + 12, YH - 102, -1.15, 40, 0, s + 8);
+    return;
+  }
+  foliage(
+    [
+      [x - 34 + sw, YH - 122, 30],
+      [x + 30 + sw, YH - 126, 32],
+      [x - 6 + sw * 1.2, YH - 158, 36],
+      [x - 8 + sw, YH - 112, 28],
+      [x + 18 + sw * 1.2, YH - 98, 22]
+    ],
+    s + 10,
+    { under: YH - 125 }
   );
+  // a branch or two showing through the leaves
+  pencil([x - 4 + sw * 0.4, YH - 98, x - 14 + sw, YH - 122, x - 22 + sw, YH - 128], s + 80, { w: 1.4, al: 0.8 });
+  pencil([x + 10 + sw * 0.4, YH - 102, x + 20 + sw, YH - 118], s + 81, { w: 1.3, al: 0.8 });
 }
 
 function drawMailbox(x, seed, flag) {
   pencil([x, -18, x, -58], seed, { w: 2 });
   const box = [x - 14, -58, x - 14, -70, x - 8, -78, x + 8, -78, x + 14, -70, x + 14, -58];
-  Pen.shape(box, { fill: COL.shade2, w: 2, seed: seed + 1 });
+  Pen.shape(box, { fill: COL.shade2, kind: 'pencil', w: 1.8, seed: seed + 1 });
   const a = -Math.PI / 2 - flag * (Math.PI / 2);
   // flag: lying back along the box, or stood up
   const fx = x + 14,
@@ -187,14 +369,23 @@ function drawMailbox(x, seed, flag) {
 function drawGnome(x) {
   const y = -22,
     f = G.gnomeFlip ? -1 : 1;
-  Pen.shape([x - 9, y, x - 8, y - 16, x + 8, y - 16, x + 9, y], { fill: COL.dark, w: 2, seed: 501 });
-  Pen.hatch([x - 9, y, x - 8, y - 16, x + 8, y - 16, x + 9, y], { gap: 3, w: 1.1, col: COL.blue, seed: 502 });
-  Pen.shape(Pen.oval(x, y - 22, 7, 7, 10, 3), { fill: COL.dark, w: 1.8, seed: 503 });
-  const hat = [x - 8, y - 26, x + 1, y - 46, x + 8, y - 26];
-  Pen.shape(hat, { fill: COL.dark, w: 1.8, seed: 504 });
+  const coat = [x - 9, y, x - 8, y - 16, x + 8, y - 16, x + 9, y];
+  Pen.shape(coat, { fill: COL.shade2, w: 1.6, seed: 501 });
+  Pen.hatch(coat, { gap: 3, w: 1.1, col: COL.blue, seed: 502 });
+  // a pale face with two beady eyes, a nose, and a beard
+  Pen.shape(Pen.oval(x, y - 22, 6.5, 6, 12, 3), { fill: COL.paper, w: 1.5, seed: 503 });
+  Pen.shape([x - 6, y - 20, x + 6, y - 20, x + 1 * f, y - 8], { fill: COL.chalk, w: 1.2, seed: 507 });
+  const hat = [x - 8, y - 25, x + 1 - f * 2, y - 46, x + 8, y - 25];
+  Pen.shape(hat, { fill: COL.shade2, w: 1.6, seed: 504 });
   Pen.hatch(hat, { gap: 2.6, w: 1.1, col: COL.dad, seed: 505 });
-  Pen.dot(x - 3 * f, y - 23, 1.4, COL.chalk);
-  chalk([x - 5, y - 18, x, y - 12, x + 5, y - 18], 506, { w: 1.4 });
+  const ex = G.gnomeFlip ? -2.2 : 2.2;
+  ctx.fillStyle = COL.dark;
+  [-2.2, 2.2].forEach(d => {
+    ctx.beginPath();
+    ctx.arc(x + d + ex * 0.6, y - 23, 1.1, 0, TAU);
+    ctx.fill();
+  });
+  Pen.dot(x + ex * 1.2, y - 21, 1.5, COL.dad, 0.9);
 }
 
 // ---------- Mavis ----------
@@ -445,6 +636,7 @@ function draw() {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(paper, 0, 0);
   Pen.boil = Math.floor(G.t * 5);
+  Pen.inkAll = true; // the street is drawn with the same pen as Mavis
   const sx = G.shake > 0 ? Math.sin(G.t * 90) * G.shake * 5 : 0;
   const left = G.cam - W / K / 2;
   const world = par => {
@@ -456,7 +648,7 @@ function draw() {
   // low sun, far off
   world(0.12);
   const sunX = W / K * 0.72 + left * 0.12 + 40;
-  Pen.glow(sunX, -150, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
+  Pen.glow(sunX, -265, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
   // two birds, a long way off
   for (let b = 0; b < 2; b++) {
     const bx = sunX - 190 + ((G.t * (7 + b * 3) + b * 150) % 420),
@@ -464,11 +656,11 @@ function draw() {
       fl = Math.sin(G.t * 7 + b * 2) * 4;
     pencil([bx - 7, by - fl, bx, by, bx + 7, by - fl], 45 + b, { w: 1.2, al: 0.8 });
   }
-  pencil(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
-  Pen.hatch(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
+  pencil(Pen.oval(sunX, -265, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
+  Pen.hatch(Pen.oval(sunX, -265, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
   // far rooftops and trees, faint
   world(0.45);
-  Pen.fade = 0.4;
+  Pen.fade = 0.3;
   for (let i = 0; i < 12; i++) {
     const x = i * 150 - 40,
       r = mulberry(77 + i),
@@ -500,14 +692,19 @@ function draw() {
     pencil([x - 20, -252, x + 20, -253], 5002 + i * 3, { w: 2 });
   });
   HOUSES.forEach((h, i) => vis(h.x, 160) && drawHouse(h, i));
-  TREES.forEach((x, i) => vis(x, 70) && drawTree(x, i));
+  TREES.forEach((x, i) => vis(x, 80) && drawTree(x, i));
+  HOUSES.forEach((h, i) => {
+    if (!(h.fence || h.n13) || !vis(h.x, 160)) return;
+    if (h.n13) (drawFence(h.x - 140, h.x - 24, 8100, true), drawFence(h.x + 48, h.x + 140, 8200, true));
+    else (drawFence(h.x - h.w / 2 - 10, h.x - 22, 8300 + i, false), drawFence(h.x + 46, h.x + h.w / 2 + 10, 8400 + i, false));
+  });
   // lawn line, grass
   pencil([left - 20, YH, left + W / K + 20, YH + 0.5], 6000, { w: 1.2, al: 0.8, still: true });
   for (const [tx, ty, n, sd] of TUFTS) {
     if (!vis(tx, 6)) continue;
     const dead = Math.abs(tx - X13) < 150;
     if (dead && sd % 3) continue;
-    for (let k = 0; k < n; k++) Pen.line([tx + k * 2.4, ty, tx + k * 2.4 + (k - 1) * 0.8 + Math.sin(G.windT * 1.9 + tx * 0.06) * 1.4, ty - 5 - (k % 2) * 2], { w: 1.1, col: dead ? COL.pencil : COL.green, seed: sd + k, al: dead ? 0.5 : 0.85, still: true });
+    for (let k = 0; k < n; k++) Pen.line([tx + k * 2.4, ty, tx + k * 2.4 + (k - 1) * 0.8 + Math.sin(G.windT * 1.9 + tx * 0.06) * 1.4, ty - 5 - (k % 2) * 2], { w: 1.1, col: COL.pencil, seed: sd + k, al: dead ? 0.3 : 0.55, still: true });
   }
   HOUSES.forEach((h, i) => !h.n13 && vis(h.x - 150, 20) && drawMailbox(h.x - 150, 7000 + i * 5, 0));
   if (vis(X13, 200)) {
@@ -518,7 +715,7 @@ function draw() {
   const L = left - 20,
     R = left + W / K + 20;
   Pen.fill([L, YS, R, YS, R, YC, L, YC], COL.shade, 0.55);
-  chalk([L, YS, R, YS + 0.4], 6100, { w: 1.6, col: COL.green, al: 0.7, still: true });
+  pencil([L, YS, R, YS + 0.4], 6100, { w: 1.4, al: 0.8, still: true });
   for (let x = Math.floor(L / 130) * 130; x < R; x += 130) pencil([x + 8, YS + 2, x, YC - 1], 6200 + Math.round(x / 130), { w: 1.2, al: 0.8 });
   Pen.fill([L, YC, R, YC, R, YC + 600, L, YC + 600], COL.road);
   chalk([L, YC, R, YC + 0.5], 6101, { w: 3.2, still: true });
@@ -543,6 +740,7 @@ function draw() {
       for (let i = 0; i < 20; i += 2) Pen.line([pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2], pts[i * 2 + 3]], { w: 3, col: COL.gold, seed: 900 + i, al: pulse + 0.1 });
     }
 
+  Pen.inkAll = false;
   // ---------- writing, straight on the page ----------
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   Pen.k = DPR;
@@ -559,13 +757,13 @@ function draw() {
   }
   if (G.hint) Hand.write(c, G.hint, W / 2, H - TSZ * 0.7, TSZ * 0.8, null, { col: COL.gold, align: 'center', seed: 3 });
   if (G.mode === 'title' || G.mode === 'end') {
-    c.fillStyle = 'rgba(60,36,18,.45)';
-    c.fillRect(0, 0, W, H);
-    const big = clamp(Math.min(W * 0.15, H * 0.14), 40, 110),
-      ty = H * (tall ? 0.24 : 0.3);
+    // written in the space under the street, where the diary text goes, so the picture stays clear
+    const band = H - (GY + YC * K),
+      big = clamp(Math.min(W * 0.15, band * 0.42), 30, 110),
+      ty = GY + YC * K + band * 0.38;
     Hand.write(c, G.mode === 'title' ? "mavis's diary" : 'to be continued…', W / 2, ty, big, null, { align: 'center', seed: 1 });
-    Hand.write(c, G.mode === 'title' ? 'chapter 1: the lawn that never grows' : 'clues found: 4 of 4', W / 2, ty + big * 0.55, big * 0.36, null, { align: 'center', kind: 'pencil', seed: 2 });
-    Hand.write(c, G.mode === 'title' ? 'tap to open' : 'tap to read it again', W / 2, ty + big * 1.25, big * 0.42, null, { align: 'center', col: COL.gold, seed: 3, al: 0.6 + 0.4 * Math.sin(G.t * 3) });
+    Hand.write(c, G.mode === 'title' ? 'chapter 1: the lawn that never grows' : 'clues found: 4 of 4', W / 2, ty + big * 0.5, big * 0.34, null, { align: 'center', kind: 'pencil', seed: 2 });
+    Hand.write(c, G.mode === 'title' ? 'tap to open' : 'tap to read it again', W / 2, ty + big * 1.0, big * 0.38, null, { align: 'center', col: COL.gold, seed: 3, al: 0.6 + 0.4 * Math.sin(G.t * 3) });
   }
 }
 
@@ -791,7 +989,7 @@ async function story() {
   await say("I walk home the long way. Trees never ask what I'm reading.");
   await say('Mrs. Dobbs is watering her plastic flowers again. Commitment. I respect it.');
   await arrive;
-  G.camTo = CAM13;
+  G.camTo = tall ? X13 - 28 : CAM13; // on a narrow phone, keep both Mavis and the gnome in view
   await say("And then there's number 13.");
   await note({ kind: 'circle', x: X13, y: YH + 22, rx: 140, ry: 16 });
   await say("Nobody has lived here since before I was born. The grass isn't dead. It just… never grows.");

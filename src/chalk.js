@@ -95,7 +95,8 @@ const Pen = {
   c: null,
   boil: 0,
   k: 1,
-  fade: 1, // k: device pixels per drawing unit, so the grain stays the size of real chalk dust whatever the zoom. fade: further back is fainter
+  fade: 1,
+  inkAll: false, // k: device pixels per drawing unit, so the grain stays the size of real chalk dust whatever the zoom. fade: further back is fainter
   pats: new Map(),
   pat(col, kind) {
     const key = col + kind;
@@ -112,6 +113,7 @@ const Pen = {
   // o: w width, col, kind 'chalk'|'pencil', seed, j wobble, p how much of it is drawn yet (0..1), al alpha, still: no boil, close
   line(pts, o) {
     o = o || {};
+    if (this.inkAll && o.ink == null) o = Object.assign({ ink: 1 }, o); // one pen for the whole picture
     const c = this.c,
       p = o.p == null ? 1 : o.p;
     if (p <= 0 || pts.length < 4) return;
