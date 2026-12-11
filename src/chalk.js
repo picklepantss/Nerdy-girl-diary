@@ -113,6 +113,7 @@ const Pen = {
   // o: w width, col, kind 'chalk'|'pencil', seed, j wobble, p how much of it is drawn yet (0..1), al alpha, still: no boil, close
   line(pts, o) {
     o = o || {};
+    if (this.pen && !o.ink) o = Object.assign({}, o, { ink: 1, j: Math.min(o.j == null ? 0.6 : o.j, 0.6), w: (o.w || (o.kind === 'pencil' ? 1.1 : 3)) * 0.85 });
     const c = this.c,
       p = o.p == null ? 1 : o.p;
     if (p <= 0 || pts.length < 4) return;
@@ -203,15 +204,10 @@ const Pen = {
     for (let i = m - 1; i >= 0; i--) c.lineTo(rx[i], ry[i]);
     c.closePath();
     if (o.ink) {
-      // a solid pass under the grain, so the line reads clean instead of speckled
-      const pat = c.fillStyle, al = c.globalAlpha;
+      // ink: one clean solid stroke, no chalk grain
       c.fillStyle = o.col || COL.chalk;
-      c.globalAlpha = al * 0.62;
       c.fill();
-      c.fillStyle = pat;
-      c.globalAlpha = al;
-    }
-    c.fill();
+    } else c.fill();
     if (kind === 'chalk' && w > 1.6 && !o.ink) {
       // went over it twice: a thin second pass, a little off
       c.globalAlpha *= 0.5;
