@@ -270,7 +270,7 @@ function drawMavis(x) {
   const c = ctx,
     walk = G.gait,
     ph = G.phase,
-    bob = 142 * (1 - Math.cos(0.26 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.2 * (1 - walk);
+    bob = 122 * (1 - Math.cos(0.26 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.2 * (1 - walk);
   const pts = d => (typeof d === 'string' ? P(d) : d);
   const pen = (d, seed, w, o) => Pen.line(pts(d), Object.assign({ ink: 1, w: w || 3.2, j: 0.45, seed }, o));
   const fill = d => Pen.fill(pts(d), COL.paper);
@@ -288,66 +288,73 @@ function drawMavis(x) {
       a1 = Math.sin(p) * 0.26 * walk,
       bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.4 + 0.03) * walk,
       hx = i ? 22 : 10,
-      hy = -150 + bob,
-      kx = hx + Math.sin(a1) * 72,
-      ky = hy + Math.cos(a1) * 72,
+      hy = -130 + bob,
+      kx = hx + Math.sin(a1) * 62,
+      ky = hy + Math.cos(a1) * 62,
       a2 = a1 - bend,
-      fx = kx + Math.sin(a2) * 70,
-      fy = ky + Math.cos(a2) * 70;
-    shape(limb([[hx, hy], [kx, ky], [fx, fy]], [9, 8, 8]), s);
+      fx = kx + Math.sin(a2) * 60,
+      fy = ky + Math.cos(a2) * 60;
+    shape(limb([[hx, hy], [kx, ky], [fx, fy]], [9, 8, 8]), s, 2.6);
     c.save();
     c.translate(fx, fy);
     c.rotate(-a2 * 0.6);
-    shape('M-7 -5 C-11 2 -9 8 -1 8 L24 8 C31 8 31 1 23 -3 C16 -5 9 -7 5 -8 C0 -9 -5 -8 -7 -5 Z', s + 5);
+    shape('M-7 -5 C-11 2 -9 8 -1 8 L24 8 C31 8 31 1 23 -3 C16 -5 9 -7 5 -8 C0 -9 -5 -8 -7 -5 Z', s + 5, 2.6);
     c.restore();
   }
 
-  c.translate(0, bob);
+  c.translate(0, bob + 20);
+  // a little hunched over her books
   c.translate(16, -150);
-  c.rotate(-0.015 + Math.sin(ph) * 0.01 * walk + Math.sin(G.t * 0.9) * 0.005);
+  c.rotate(0.05 + Math.sin(ph) * 0.01 * walk + Math.sin(G.t * 0.9) * 0.005);
   c.translate(-16, 150);
   // skirt
   c.save();
   c.translate(16, -180);
   c.rotate(Math.sin(ph + 0.7) * 0.03 * walk + Math.sin(G.windT * 1.3) * 0.012);
   c.translate(-16, 180);
-  shape('M-1 -181 L-13 -145 C3 -142 30 -142 46 -145 L33 -181 Z', 340);
-  pen('M10 -178 L7 -146', 341, 2.4);
-  pen('M22 -178 L25 -145', 342, 2.4);
+  shape('M-1 -181 L-13 -145 C3 -142 30 -142 46 -145 L33 -181', 340, 2.6);
+  pen('M10 -178 L7 -146', 341, 2.2);
+  pen('M22 -178 L25 -145', 342, 2.2);
   c.restore();
-  // back arm, tucked behind the books
-  shape(limb([[2, -226], [-1, -201], [26, -199]], [8, 7.5, 7]), 345);
-  // cardigan, open down the front
-  shape('M8 -233 C0 -232 -2 -225 -2 -215 L-1 -179 L33 -179 L34 -215 C34 -225 31 -232 24 -233 Z', 350);
-  pen('M10 -233 L16 -221 L22 -233', 351, 2.4);
-  pen('M16 -221 L16 -180', 352, 2.4);
-  // books, held against her chest
+  // back arm, mostly hidden behind her
+  fill(limb([[2, -226], [-1, -201], [24, -197]], [8, 7.5, 7]));
+  pen('M-2 -224 C-5 -212 -6 -204 -3 -199', 345, 2.6);
+  // cardigan: shoulders and sides as open strokes, open down the front
+  fill('M8 -233 C0 -232 -2 -225 -2 -215 L-1 -179 L33 -179 L34 -215 C34 -225 31 -232 24 -233 Z');
+  pen('M-1 -180 L-2 -215 C-2 -225 0 -232 8 -233 L11 -233', 350, 2.6);
+  pen('M21 -233 L24 -233 C31 -232 34 -225 34 -215 L33 -181', 351, 2.6);
+  pen('M11 -233 L16 -222 L21 -233', 352, 2.2);
+  pen('M16 -222 L16 -181', 353, 2.2);
+  // a stack of three books held upright against her chest
   c.save();
-  c.translate(46, -206);
-  c.rotate(-0.08);
-  shape('M-14 2 L22 2 L22 13 L-14 13 Z', 360);
-  shape('M-11 -10 L20 -10 L20 2 L-11 2 Z', 362);
-  pen('M-7 -9 L-7 1', 364, 2.2);
+  c.translate(42, -210);
+  c.rotate(0.06);
+  shape('M-13 -21 L13 -20 L13 20 L-13 19 Z', 360, 2.6);
+  pen('M-4 -20 L-4 19', 361, 2.2);
+  pen('M5 -20 L5 20', 362, 2.2);
+  pen('M-12 -12 L-6 -12', 363, 1.8);
   c.restore();
-  // front arm and a round hand with a thumb over the top
-  shape(limb([[29, -226], [33, -200], [50, -206]], [8, 7.5, 7]), 370);
-  shape('M46 -211 C48 -218 56 -218 58 -211 C60 -206 57 -200 52 -200 C47 -200 45 -205 46 -211 Z', 372);
-  pen('M50 -212 C52 -214 55 -214 56 -212', 373, 2.2);
+  // front arm wraps across the front of the books, fingers curled round the far edge
+  shape(limb([[29, -228], [31, -203], [52, -203]], [8, 7.5, 7]), 370, 2.6);
+  shape('M47 -209 C50 -215 58 -215 61 -210 C63 -206 63 -200 60 -197 C56 -194 50 -195 47 -198 C45 -201 45 -206 47 -209 Z', 372, 2.6);
+  pen('M52 -207 C55 -208 58 -208 61 -206', 373, 1.8);
+  pen('M51 -202 C54 -203 58 -203 62 -201', 374, 1.8);
+  pen('M49 -212 C51 -217 56 -218 58 -215', 375, 1.8); // thumb over the top
 
   // neck: two lines
-  fill('M10 -266 L23 -266 L23 -230 L10 -230 Z');
-  pen('M10 -270 L10 -232', 375, 3);
-  pen('M23 -264 L23 -232', 376, 3);
+  fill('M10 -256 L22 -256 L22 -230 L10 -230 Z');
+  pen('M11 -258 L11 -233', 375, 2.4);
+  pen('M22 -254 L22 -233', 376, 2.4);
 
   // head, tipping as she walks and looks about
-  c.translate(16, -262);
-  c.rotate(0.02 + Math.sin(ph - 0.6) * 0.03 * walk + Math.sin(G.t * 0.55) * 0.02 * (1 - walk) + G.look * 0.01);
+  c.translate(16, -250);
+  c.rotate(0.04 + Math.sin(ph - 0.6) * 0.03 * walk + Math.sin(G.t * 0.55) * 0.02 * (1 - walk) + G.look * 0.01);
   c.translate(-16, 262 + Math.sin(ph * 2 - 0.9) * 1.5 * walk);
   const hb = -Math.cos(ph * 2 - 1.3) * 2 * walk + Math.sin(G.windT * 1.7) * 0.8;
-  fill('M42 -352 C40 -372 14 -380 -8 -374 C-30 -366 -40 -340 -38 -300 C-37 -290 -36 -284 -34 -280 C-20 -276 -8 -276 2 -276 C6 -270 14 -264 24 -262 C34 -260 46 -262 52 -270 C56 -276 56 -282 53 -288 C55 -292 54 -296 52 -300 C58 -296 70 -296 72 -306 C74 -318 60 -326 47 -322 C48 -330 46 -340 42 -352 Z');
+  fill('M42 -352 C40 -372 14 -380 -8 -374 C-30 -366 -40 -340 -38 -300 C-37 -290 -36 -284 -34 -280 C-20 -276 -8 -276 2 -276 C6 -270 14 -264 24 -262 C34 -260 46 -262 52 -270 C56 -276 56 -282 53 -288 C55 -292 54 -296 52 -300 C57 -297 66 -298 67 -307 C68 -316 58 -322 47 -320 C48 -330 46 -340 42 -352 Z');
   // face: forehead, a big round nose, lips, chin, jaw
-  pen('M41 -354 C46 -342 48 -331 47 -322', 380);
-  pen('M47 -322 C60 -327 74 -319 72 -306 C70 -296 58 -295 52 -300', 381);
+  pen('M41 -354 C46 -342 48 -331 47 -320', 380);
+  pen('M47 -320 C58 -323 68 -316 67 -307 C66 -298 57 -297 52 -300', 381);
   pen('M52 -300 C55 -296 55 -292 53 -288 C56 -282 56 -276 52 -270 C46 -262 34 -259 24 -262 C14 -264 6 -270 1 -277', 382);
   // ear
   pen('M-3 -301 C-16 -308 -19 -285 -5 -283', 383, 3);
@@ -360,33 +367,32 @@ function drawMavis(x) {
   pen('M-10 -372 C-26 -354 -30 -322 -28 -284', 392, 2.6);
   pen('M-20 -364 C-33 -344 -34 -314 -33 -290', 393, 2.4);
   pen('M14 -378 C2 -362 -4 -340 -6 -314', 394, 2.4);
-  pen('M10 -376 C12 -366 13 -360 13 -356', 395, 2.6);
-  pen('M20 -377 C22 -367 23 -361 23 -357', 396, 2.6);
-  pen('M29 -373 C31 -365 32 -360 32 -356', 397, 2.6);
-  pen('M37 -366 C38 -362 39 -359 39 -356', 398, 2.6);
+  pen('M10 -376 C11 -370 12 -366 12 -363', 395, 2.6);
+  pen('M20 -377 C21 -371 22 -367 22 -364', 396, 2.6);
+  pen('M29 -373 C30 -368 31 -365 31 -362', 397, 2.6);
+  pen('M37 -366 C38 -363 38 -361 39 -359', 398, 2.6);
   c.restore();
-  // eyes: circles with dots, behind square glasses
+  // eyes: circles with dots, behind square glasses (the far lens narrower, turned away)
   const blink = G.blink > 0 && !G.surprised;
   [
-    [26, -329, 6.5],
-    [41, -330, 5.5]
+    [24, -331, 8.5],
+    [42, -331, 6.5]
   ].forEach(([ex, ey, r], q) => {
     if (blink) return pen([ex - r, ey + 1, ex + r, ey + 1], 400 + q, 2.6);
     pen(Pen.oval(ex, ey, r, r * 1.1, 14, 0, 0), 400 + q, 2.4, { close: true });
-    Pen.dot(ex + 1.5 + G.look * 1.2, ey + (G.surprised ? 0 : 1.5), G.surprised ? 1.8 : 2.4, COL.chalk);
+    Pen.dot(ex + 2 + G.look * 1.4, ey + (G.surprised ? 0 : 2), G.surprised ? 2.2 : 2.8, COL.chalk);
     if (!G.surprised) pen([ex - r, ey - r * 0.35, ex + r, ey - r * 0.35], 402 + q, 2.4); // flat lids: not impressed
   });
-  pen('M16 -341 L35 -341 L35 -318 L16 -318 Z', 405, 2.4, { close: true });
-  pen('M35 -341 L48 -341', 406, 2.4);
-  pen('M35 -318 L47 -318', 407, 2.4);
-  pen('M16 -333 L0 -330', 408, 2.2);
+  pen('M12 -345 L35 -345 L35 -316 L12 -316 Z', 405, 2.4, { close: true });
+  pen('M35 -344 L50 -343 L50 -317 L35 -317', 406, 2.4);
+  pen('M12 -334 L-1 -331', 408, 2.2);
   if (G.surprised) {
-    pen('M18 -351 Q25 -356 32 -351', 410, 2.6);
-    pen('M37 -352 Q42 -357 47 -352', 411, 2.6);
+    pen('M14 -357 Q23 -363 32 -357', 410, 2.6);
+    pen('M38 -357 Q44 -362 50 -357', 411, 2.6);
     pen('M40 -284 C40 -289 46 -289 46 -284 C46 -279 40 -279 40 -284 Z', 412, 2.6);
   } else {
-    pen('M19 -347 L32 -347.5', 410, 2.6);
-    pen('M37 -348 Q42 -353 47 -349', 411, 2.6);
+    pen('M15 -352 L31 -352.5', 410, 2.6);
+    pen('M38 -353 Q44 -359 50 -354', 411, 2.6);
     pen('M36 -285 C40 -282 45 -282 50 -285', 412, 2.8); // a small sideways smile
     pen('M36 -285 Q33 -286 34 -289', 413, 2.2);
   }
