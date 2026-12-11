@@ -394,56 +394,45 @@ function drawMavis(x) {
   c.translate(-6, 292 + Math.sin(ph * 2 - 0.9) * 2 * walk);
   const hb = -Math.cos(ph * 2 - 1.3) * 3 * walk + Math.sin(G.windT * 1.7) * 1.1; // hair bounces, and lifts in the breeze
   // face side-on: high forehead, a nose that leads the way, a wide mouth, a small round chin
-  body('M36 -378 C42 -368 45 -358 45 -349 C52 -341 64 -335 67 -327 C69 -320 62 -317 54 -319 C51 -319 50 -316 51 -312 C52 -308 49 -306 49 -303 C50 -300 51 -298 49 -295 C46 -287 36 -283 26 -283 C12 -283 0 -291 -10 -303 C-30 -307 -44 -323 -44 -343 C-44 -373 -22 -393 4 -393 C20 -393 30 -387 36 -378 Z', 383);
+  body('M40 -378 C48 -368 52 -356 52 -346 C52 -340 52 -335 54 -331 C59 -328 59 -322 54 -320 C52 -318 52 -314 52 -310 C51 -296 40 -286 22 -285 C2 -284 -14 -294 -22 -306 C-36 -312 -46 -326 -46 -344 C-46 -374 -22 -394 6 -394 C22 -394 33 -388 40 -378 Z', 383);
   // a chin-length bob: blunt scalloped bangs, flipping out at the ends
   c.save();
   c.translate(-hb * 0.4, hb * 0.5);
-  const hair = 'M47 -375 C41 -380 35 -378 31 -372 C25 -379 17 -379 12 -372 C7 -379 -1 -379 -6 -372 C-10 -350 -10 -322 -6 -304 C-4 -297 2 -292 8 -290 C-4 -284 -16 -286 -24 -292 C-34 -287 -48 -285 -60 -284 C-52 -294 -54 -320 -54 -342 C-54 -380 -24 -402 8 -401 C34 -400 52 -388 47 -375 Z';
+  const hair = 'M49 -371 C46 -384 38 -387 32 -379 C26 -386 18 -386 13 -379 C8 -386 0 -386 -6 -379 C-10 -352 -10 -322 -6 -304 C-4 -297 2 -292 8 -290 C-4 -284 -16 -286 -24 -292 C-34 -287 -48 -285 -60 -284 C-52 -294 -54 -320 -54 -342 C-54 -380 -24 -402 8 -401 C34 -400 54 -392 49 -371 Z';
   body(hair, 380, { w: 4.0 });
   ink('M-30 -388 C-44 -372 -46 -340 -44 -310', 381, { w: 1.4, al: 0.75 });
   ink('M-18 -394 C-30 -380 -32 -356 -30 -320', 382, { w: 1.4, al: 0.6 });
   ink('M18 -398 C10 -392 4 -384 0 -374', 384, { w: 1.4, al: 0.6 });
   c.restore();
-  // big round eyes, touching, bulging past the edge of her face
+  // a simple face: small round eyes with dot pupils, lids a little low, thin square glasses
   later(() => {
     const blink = G.blink > 0 && !G.surprised;
     [
-      [25, -348, 11, 14],
-      [45, -349, 9, 13]
-    ].forEach(([ex, ey, rx, ry], q) => {
-      if (blink) return ink([ex - rx, ey + 3, ex, ey + 5, ex + rx, ey + 3], 393 + q, { w: 2.2 });
-      const sur = G.surprised ? 1.12 : 1,
-        eye = Pen.oval(ex, ey, rx * sur, ry * sur, 18, 0, 0);
-      Pen.fill(eye, COL.paper);
-      Pen.line(eye, { close: true, ink: 1, w: 2.1, j: 0.4, seed: 393 + q });
-      Pen.dot(ex + 3 + G.look * 1.6, ey + (G.surprised ? -1 : 4), G.surprised ? 2.3 : 3, COL.chalk);
-      if (!G.surprised) {
-        // lids a third of the way down: awake, unimpressed
-        c.fillStyle = COL.paper;
-        c.fillRect(ex - rx - 2, ey - ry - 2, rx * 2 + 4, ry * 0.65 + 2);
-        ink([ex - rx, ey - ry * 0.35, ex, ey - ry * 0.42 - 1, ex + rx, ey - ry * 0.35], 395 + q, { w: 2.1 });
-      }
+      [24, -344, 7.5],
+      [42, -344, 6.5]
+    ].forEach(([ex, ey, r], q) => {
+      if (blink) return ink([ex - r, ey + 1, ex + r, ey + 1], 393 + q, { w: 2.0 });
+      const eye = Pen.oval(ex, ey, r, r * 1.1, 16, 0, 0);
+      Pen.line(eye, { close: true, ink: 1, w: 1.9, j: 0.3, seed: 393 + q });
+      Pen.dot(ex + 1.5 + G.look * 1.2, ey + (G.surprised ? 0 : 1.5), G.surprised ? 2 : 2.6, COL.chalk);
+      // a flat lid line: she is not impressed
+      if (!G.surprised) ink([ex - r, ey - r * 0.4, ex + r, ey - r * 0.4], 395 + q, { w: 1.9 });
     });
   });
-  // square glasses
-  ink('M11 -365 C17 -366 31 -366 36 -365 C37 -356 37 -340 36 -332 C30 -330 17 -330 12 -332 C10 -340 10 -356 11 -365 Z', 397, { w: 2.3 });
-  ink('M36 -365 C42 -366 51 -366 56 -364 C57 -356 57 -340 56 -333 C50 -331 42 -331 36 -332', 398, { w: 2.3 });
-  ink('M11 -352 L-6 -348', 399, { w: 1.8 });
-  // nostril
-  ink('M54 -320 C57 -318 60 -318.5 61.5 -321', 405, { w: 1.6 });
+  ink('M13 -356 C19 -357 29 -357 34 -356 C35 -349 35 -339 34 -332 C28 -331 19 -331 14 -332 C12 -339 12 -349 13 -356 Z', 397, { w: 1.9 });
+  ink('M34 -356 C39 -357 47 -357 51 -355 C52 -349 52 -339 51 -333 C46 -332 39 -332 34 -332', 398, { w: 1.9 });
+  ink('M13 -346 L-6 -343', 399, { w: 1.6 });
   // brows and mouth
   if (G.surprised) {
-    ink('M14 -381 Q24 -389 34 -382', 400, { w: 2.3 });
-    ink('M39 -382 Q46 -388 54 -381', 401, { w: 2.3 });
-    ink('M40 -301 C40 -308 48 -308 48 -301 C48 -294 40 -294 40 -301 Z', 402, { w: 2.0 });
+    ink('M16 -367 Q24 -372 31 -367', 400, { w: 2.0 });
+    ink('M37 -368 Q44 -373 50 -367', 401, { w: 2.0 });
+    ink('M39 -310 C39 -315 45 -315 45 -310 C45 -305 39 -305 39 -310 Z', 402, { w: 1.9 });
   } else {
-    // one brow flat, one lifted: she has an opinion about everything
-    ink('M15 -373 Q24 -374.5 33 -373', 400, { w: 2.3 });
-    ink('M39 -375 Q46 -382 54 -376', 401, { w: 2.3 });
-    // a wide smirk that curls up at the back corner
-    ink('M30 -306 C36 -302 43 -302 50 -306', 402, { w: 2.3 });
-    ink('M30.5 -306 Q27.5 -308 28.5 -311', 403, { w: 1.5 });
-    ink('M38 -297 Q42 -295.5 46 -297.5', 404, { w: 1.5, al: 0.75 });
+    // one brow flat, one lifted
+    ink('M17 -363 L31 -363.5', 400, { w: 2.0 });
+    ink('M37 -364 Q44 -369 50 -364', 401, { w: 2.0 });
+    // a short mouth that lifts at one end
+    ink('M34 -309 C38 -308 43 -308 47 -311', 402, { w: 2.0 });
   }
   live = true;
   for (const q of Q)
