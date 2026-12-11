@@ -370,14 +370,12 @@ function drawGnome(x) {
   const y = -22,
     f = G.gnomeFlip ? -1 : 1;
   const coat = [x - 9, y, x - 8, y - 16, x + 8, y - 16, x + 9, y];
-  Pen.shape(coat, { fill: COL.shade2, w: 1.6, seed: 501 });
-  Pen.hatch(coat, { gap: 3, w: 1.1, col: COL.blue, seed: 502 });
+  Pen.shape(coat, { fill: '#6f91a6', w: 1.6, seed: 501 });
   // a pale face with two beady eyes, a nose, and a beard
-  Pen.shape(Pen.oval(x, y - 22, 6.5, 6, 12, 3), { fill: COL.paper, w: 1.5, seed: 503 });
+  Pen.shape(Pen.oval(x, y - 22, 6.5, 6, 12, 3), { fill: '#d9a77a', w: 1.5, seed: 503 });
   Pen.shape([x - 6, y - 20, x + 6, y - 20, x + 1 * f, y - 8], { fill: COL.chalk, w: 1.2, seed: 507 });
   const hat = [x - 8, y - 25, x + 1 - f * 2, y - 46, x + 8, y - 25];
-  Pen.shape(hat, { fill: COL.shade2, w: 1.6, seed: 504 });
-  Pen.hatch(hat, { gap: 2.6, w: 1.1, col: COL.dad, seed: 505 });
+  Pen.shape(hat, { fill: '#c9564a', w: 1.6, seed: 504 });
   const ex = G.gnomeFlip ? -2.2 : 2.2;
   ctx.fillStyle = COL.dark;
   [-2.2, 2.2].forEach(d => {
@@ -437,25 +435,50 @@ function limb(js, ws) {
   return Lf.concat(Rt);
 }
 const MS = 0.43; // her scale on the street
+// her colours: flat chalk-pastel fills, each with a darker tone for the scribbled shading
+const MC = {
+  line: '#3b2415', // the thin lines inside her
+  skin: '#d9a77a', skinS: '#b8845a',
+  hair: '#b85a2c', hairS: '#7f3818',
+  card: '#d4a23e', cardS: '#9c7222',
+  shirt: '#efe4cc', stripe: '#86a75c',
+  skirt: '#6f91a6', skirtS: '#46677a',
+  sock: '#efe4cc',
+  shoe: '#c9564a', shoeS: '#8e3329',
+  bookA: '#7f9c5c', bookB: '#b9574d'
+};
 function drawMavis(x) {
+  // two passes: first a thick cream line round every part, which the second pass's fills
+  // cover on the inside, leaving one bold outline round her whole silhouette.
+  // then the colours, with thin dark lines for everything inside
+  drawMavisPass(x, true);
+  drawMavisPass(x, false);
+}
+function drawMavisPass(x, halo) {
   const c = ctx,
     walk = G.gait,
     ph = G.phase,
     bob = 122 * (1 - Math.cos(0.3 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // hips dip as both feet touch, rise over the planted foot; or breathing when she stands
-  const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 3.6, j: 0.85, seed, ink: 1 }, o));
-  const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.paper, w: 4.0, j: 0.85, seed, ink: 1 }, o));
-  const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.8, gap: 11, w: 2.4, col, seed, ink: 1 }, o));
+  const pts = d => (typeof d === 'string' ? P(d) : d);
+  const ink = halo ? () => {} : (d, seed, o) => Pen.line(pts(d), Object.assign({ w: 2.4, j: 0.6, seed, ink: 1, col: MC.line }, o));
+  const body = halo
+    ? (d, seed) => Pen.line(pts(d), { close: true, w: 10, j: 0.5, seed, ink: 1, col: COL.chalk })
+    : (d, seed, fill, o) => Pen.shape(pts(d), Object.assign({ fill, w: 2.2, j: 0.6, seed, ink: 1, col: MC.line }, o));
+  const hatch = halo ? () => {} : (d, col, seed, o) => Pen.hatch(pts(d), Object.assign({ al: 0.55, gap: 10, w: 2, col, seed, ink: 1 }, o));
+  const flat = halo ? () => {} : (d, col) => Pen.fill(pts(d), col);
   c.save();
   c.translate(x, 4);
   c.scale(MS, MS);
   const k0 = Pen.k;
   Pen.k = k0 * MS;
-  c.globalAlpha = 0.22;
-  c.fillStyle = COL.dark;
-  c.beginPath();
-  c.ellipse(-46, 8, 104, 9, 0, 0, TAU); // the low sun throws her shadow long behind her
-  c.fill();
-  c.globalAlpha = 1;
+  if (halo) {
+    c.globalAlpha = 0.22;
+    c.fillStyle = COL.dark;
+    c.beginPath();
+    c.ellipse(-46, 8, 104, 9, 0, 0, TAU); // the low sun throws her shadow long behind her
+    c.fill();
+    c.globalAlpha = 1;
+  }
 
   // legs that bend at the knee
   for (let i = 0; i < 2; i++) {
@@ -470,21 +493,23 @@ function drawMavis(x) {
       a2 = a1 - bend,
       fx = kx + Math.sin(a2) * 60,
       fy = ky + Math.cos(a2) * 60;
-    body(limb([[hx, hy], [kx, ky], [fx, fy]], [19, 15, 11]), s);
-    ink([kx - 5, ky - 1, kx + 4, ky + 2], s + 1, { w: 2.0, al: 0.7 });
-    // slouchy sock
+    // a leg with a knee and a narrower ankle, not a pipe
     const ux = (kx - fx) / 60, uy = (ky - fy) / 60;
-    const sock = limb([[fx + ux * 26, fy + uy * 26], [fx + ux * 4, fy + uy * 4]], [15, 13]);
-    body(sock, s + 2, { w: 3.1 });
-    hatch(sock, COL.chalk, s + 3, { gap: 6, w: 1.8, slant: 0.2, al: 0.9 });
+    body(limb([[hx, hy], [kx, ky], [fx + ux * 10, fy + uy * 10], [fx, fy]], [20, 15, 10, 10]), s, i ? MC.skin : MC.skinS);
+    ink([kx - 4, ky - 1, kx + 3, ky + 1.5], s + 1, { w: 1.5, al: 0.7 });
+    // slouchy sock
+    const sock = limb([[fx + ux * 24, fy + uy * 24], [fx + ux * 14, fy + uy * 14], [fx + ux * 3, fy + uy * 3]], [14, 16, 13]);
+    body(sock, s + 2, MC.sock);
+    ink([fx + ux * 15 - 6, fy + uy * 15, fx + ux * 13 + 6, fy + uy * 13 + 1], s + 4, { w: 1.3, al: 0.6 });
     // chunky sneaker
     c.save();
     c.translate(fx, fy);
     c.rotate(-a2 * 0.7);
     const shoe = P('M-12 -6 C-16 2 -15 12 -9 13 C6 15 24 14 33 12 C38 8 34 0 25 -2 C17 -4 11 -8 9 -13 Z');
-    body(shoe, s + 5);
-    hatch(shoe, COL.dad, s + 6, { gap: 6.5, w: 2.0 });
-    ink('M-14 9 C2 12 22 12 35 10', s + 7, { w: 2.4 });
+    body(shoe, s + 5, i ? MC.shoe : MC.shoeS);
+    flat('M-14 8 C2 11 22 11 35 9 L34 13 C22 15 4 15 -12 13 Z', COL.chalk);
+    ink('M-14 8 C2 11 22 11 35 9', s + 7, { w: 1.6 });
+    ink('M10 -6 L16 -3 M12 -9 L18 -6', s + 8, { w: 1.2, al: 0.7 });
     c.restore();
   }
 
@@ -499,99 +524,115 @@ function drawMavis(x) {
   c.rotate(Math.sin(ph + 0.7) * 0.03 * walk + Math.sin(G.windT * 1.3) * 0.014);
   c.translate(0, 184);
   const skirt = 'M-22 -184 C-26 -166 -33 -146 -40 -126 C-20 -119 20 -119 40 -127 C34 -147 28 -166 25 -184 C8 -188 -8 -188 -22 -184 Z';
-  body(skirt, 340);
-  hatch(skirt, COL.blue, 341, { slant: 0.18, gap: 9 });
-  ink('M-8 -184 C-11 -166 -15 -146 -17 -124', 342, { w: 2.0, al: 0.8 });
-  ink('M8 -185 C10 -166 13 -146 15 -123', 343, { w: 2.0, al: 0.8 });
+  body(skirt, 340, MC.skirt);
+  flat('M-22 -184 C-26 -166 -33 -146 -40 -126 C-32 -123 -26 -122 -18 -121 C-14 -146 -11 -166 -8 -185 Z', MC.skirtS);
+  ink('M-8 -184 C-11 -166 -15 -146 -17 -124', 342, { w: 1.6 });
+  ink('M8 -185 C10 -166 13 -146 15 -123', 343, { w: 1.6 });
+  ink('M24 -170 C26 -156 28 -144 30 -130', 344, { w: 1.2, al: 0.6 });
   c.restore();
-  // back arm, half hidden
-  const armB = limb([[-20, -232], [-27, -208], [-18, -196], [10, -199]], [15, 14, 13, 12]);
-  body(armB, 345, { w: 3.4 });
-  hatch(armB, COL.gold, 346, { al: 0.7 });
-  // cardigan over a striped shirt
+  // back arm: just the sleeve showing behind her
+  const armB = limb([[-20, -232], [-27, -208], [-24, -192]], [15, 14, 13]);
+  body(armB, 345, MC.cardS);
+  // cardigan, open over a plain shirt with two stripes
   const torso = 'M-18 -238 C-28 -234 -30 -216 -28 -200 C-27 -192 -26 -186 -25 -180 C-8 -176 12 -176 27 -180 C28 -194 29 -214 28 -226 C27 -236 20 -240 12 -241 C2 -243 -10 -242 -18 -238 Z';
-  body(torso, 350);
-  hatch(torso, COL.gold, 351);
+  body(torso, 350, MC.card);
+  hatch(torso, MC.cardS, 351, { slant: 0.12, gap: 12, al: 0.45 });
   const shirt = 'M-4 -242 C-2 -220 -3 -198 -5 -180 L11 -180 C10 -198 10 -220 12 -242 Z';
-  body(shirt, 352, { w: 2.4 });
-  for (let q = 0; q < 5; q++) ink([-4, -230 + q * 11, 11, -231 + q * 11], 353 + q, { w: 2.0, col: COL.green });
-  ink('M-4 -242 C-10 -236 -12 -228 -9 -220', 359, { w: 2.4 }); // collar
-  // the books she's hugging
+  body(shirt, 352, MC.shirt);
+  for (let q = 0; q < 2; q++) ink([-4, -196 + q * 9, 10, -197 + q * 9], 353 + q, { w: 2.2, col: MC.stripe });
+  ink('M-4 -242 C-10 -236 -12 -228 -9 -220', 359, { w: 1.8 }); // collar
+  // two books, big and plain, held flat against her chest
   c.save();
-  c.translate(22, -216);
-  c.rotate(-0.16);
+  c.translate(20, -214);
+  c.rotate(-0.12);
   [
-    ['M-28 4 C-10 2 12 3 28 5 L28 19 C12 17 -10 17 -27 19 Z', COL.green],
-    ['M-24 -14 C-8 -16 14 -15 30 -13 L30 4 C14 2 -8 2 -24 4 Z', COL.dad],
-    ['M-19 -29 C-4 -31 10 -30 24 -28 L24 -14 C10 -15 -4 -15 -19 -14 Z', COL.chalk]
+    ['M-26 2 C-8 0 12 1 30 3 L30 20 C12 18 -8 18 -25 20 Z', MC.bookA],
+    ['M-22 -18 C-6 -20 14 -19 28 -17 L28 2 C12 0 -6 0 -22 2 Z', MC.bookB]
   ].forEach(([d, col], q) => {
-    body(d, 360 + q * 3, { w: 3.1 });
-    hatch(d, col, 361 + q * 3, { gap: 6.5, w: 1.9, slant: 0.6 });
+    body(d, 360 + q * 3, col);
+    if (!halo) ink(q ? 'M-22 -6 C-6 -8 14 -7 28 -5' : 'M-26 14 C-8 12 12 13 30 15', 361 + q * 3, { w: 1.4, col: COL.chalk, al: 0.8 }); // page edges
   });
   c.restore();
-  // front arm wraps round them; a hand with fingers
-  const armF = limb([[20, -234], [28, -214], [25, -199], [48, -211]], [16, 15, 14, 12]);
-  body(armF, 370, { w: 3.7 });
-  hatch(armF, COL.gold, 371);
-  body('M46 -222 C53 -228 62 -223 60 -214 C58 -207 50 -205 45 -210 Z', 372, { w: 3.1 });
-  ink('M51 -221 C55 -219 56 -215 54 -211', 373, { w: 1.8 });
+  // one arm across the books, hand resting on top
+  const armF = limb([[20, -234], [27, -213], [32, -200], [50, -206]], [17, 16, 15, 13]);
+  body(armF, 370, MC.card);
+  hatch(armF, MC.cardS, 371, { slant: -0.6, gap: 9, al: 0.45 });
+  ink([45, -213, 47, -199], 374, { w: 1.6 }); // cuff
+  const hand = 'M46 -216 C52 -224 64 -223 64 -213 C64 -205 56 -200 48 -203 C44 -206 44 -212 46 -216 Z';
+  body(hand, 372, MC.skin);
+  ink('M53 -219 C58 -218 60 -214 58 -210', 373, { w: 1.3 }); // thumb
   // neck
-  body('M-1 -258 C-1 -250 -2 -246 -3 -238 L10 -238 C9 -246 9 -252 10 -258 Z', 375, { w: 3.1 });
+  body('M-4 -262 C-4 -252 -5 -246 -6 -238 L13 -238 C12 -246 12 -254 12 -262 Z', 375, MC.skinS);
   // her head follows a moment after her body, and tips as she looks about
   c.translate(4, -250);
   c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
   c.translate(-4, 250 + Math.sin(ph * 2 - 0.9) * 1.6 * walk);
   const hb = -Math.cos(ph * 2 - 1.3) * 2.4 * walk + Math.sin(G.windT * 1.7) * 0.9; // hair bounces, and lifts in the breeze
-  // hair behind the face: a bob that curls under
+  // the bob: one shape behind the face
   const hairB = 'M-34 -256 C-46 -296 -40 -342 2 -348 C38 -352 50 -326 42 -296 L26 -296 L-14 -262 C-18 -254 -26 -250 -34 -256 Z';
   c.save();
   c.translate(-hb * 0.5, hb);
-  body(hairB, 380);
-  hatch(hairB, COL.toby, 381, { slant: -0.35, al: 0.85 });
+  body(hairB, 380, MC.hair);
+  flat('M-34 -256 C-42 -280 -42 -300 -36 -318 C-30 -300 -26 -280 -20 -262 C-24 -254 -30 -252 -34 -256 Z', MC.hairS);
   c.restore();
-  // face in three-quarter view: brow, nose, lips, chin
-  body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 30 -266 C33 -273 33 -280 34 -284 C40 -286 41 -292 35 -295 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383);
-  ink('M-15 -294 C-22 -296 -24 -284 -17 -281', 384, { w: 2.4 }); // ear
-  // a lock in front of the ear, and a soft fringe
-  const lock = 'M-24 -308 C-30 -290 -30 -272 -20 -258 C-15 -264 -15 -282 -13 -300 Z';
-  body(lock, 385, { w: 3.1 });
-  hatch(lock, COL.toby, 386, { slant: -0.3, al: 0.85 });
-  const fringe = 'M-24 -300 C-28 -330 -6 -344 14 -342 C34 -340 42 -326 38 -304 C33 -311 27 -310 23 -305 C18 -313 9 -314 3 -307 C-3 -314 -13 -310 -16 -302 C-18 -298 -22 -297 -24 -300 Z';
-  body(fringe, 387, { w: 3.7 });
-  hatch(fringe, COL.toby, 388, { slant: -0.5, al: 0.85 });
-  ink('M-6 -334 C6 -339 18 -338 28 -331', 389, { w: 1.8, al: 0.7 });
-  // eyes
-  const blink = G.blink > 0 && !G.surprised;
-  [
-    [2, -288, 7],
-    [25, -288, 6]
-  ].forEach(([ex, ey, er], q) => {
-    if (blink) return ink([ex - 6, ey + 1, ex + 6, ey + 1], 390 + q, { w: 2.4 });
-    Pen.dot(ex, ey, G.surprised ? er + 1 : er, COL.chalk);
-    c.fillStyle = COL.dark;
-    c.beginPath();
-    c.arc(ex + 2 + G.look, ey + (G.surprised ? 0 : 1), 2.8, 0, TAU);
-    c.fill();
-    if (!G.surprised) {
-      c.fillStyle = COL.paper;
-      c.fillRect(ex - 9, ey - 9, 18, 7.5); // heavy, unimpressed lids
-      ink([ex - 7, ey - 1.5, ex, ey - 2.6, ex + 7, ey - 1.5], 392 + q, { w: 2.0 });
+  // face in three-quarter view
+  body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 30 -266 C33 -273 33 -280 34 -284 C40 -286 41 -292 35 -295 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383, MC.skin);
+  if (!halo) {
+    flat('M-22 -300 C-24 -276 -16 -258 0 -252 C-8 -262 -14 -280 -14 -300 Z', MC.skinS);
+    ink('M-15 -294 C-22 -296 -24 -284 -17 -281', 384, { w: 1.6 }); // ear
+    // the lock and fringe are the same colour as the bob, so they get no outline of their own,
+    // only the edge where they meet her face: no more helmet
+    flat('M-24 -308 C-30 -290 -30 -272 -20 -258 C-15 -264 -15 -282 -13 -300 Z', MC.hair);
+    ink('M-20 -258 C-15 -264 -15 -282 -13 -300', 385, { w: 1.8 });
+    c.save();
+    c.translate(-hb * 0.3, hb * 0.5);
+    flat('M-26 -300 C-30 -330 -6 -346 14 -344 C34 -342 44 -326 39 -304 C33 -311 27 -310 23 -305 C18 -313 9 -314 3 -307 C-3 -314 -13 -310 -16 -302 C-18 -298 -22 -297 -26 -300 Z', MC.hair);
+    ink('M39 -304 C33 -311 27 -310 23 -305 C18 -313 9 -314 3 -307 C-3 -314 -13 -310 -16 -302 C-18 -298 -22 -297 -25 -300', 387, { w: 1.9 });
+    // a few strands following the curve of her head, and a shine
+    ink('M-10 -336 C-18 -326 -22 -314 -22 -304', 388, { w: 1.3, col: MC.hairS });
+    ink('M8 -342 C0 -334 -4 -322 -4 -312', 389, { w: 1.3, col: MC.hairS });
+    ink('M28 -336 C32 -328 34 -318 34 -310', 390, { w: 1.3, col: MC.hairS });
+    ink('M2 -340 C12 -343 22 -341 30 -335', 391, { w: 2.2, col: COL.chalk, al: 0.55 });
+    c.restore();
+    // eyes
+    const blink = G.blink > 0 && !G.surprised;
+    [
+      [2, -288, 7],
+      [25, -288, 6]
+    ].forEach(([ex, ey, er], q) => {
+      if (blink) return ink([ex - 6, ey + 1, ex + 6, ey + 1], 392 + q, { w: 1.8 });
+      c.fillStyle = COL.chalk;
+      c.beginPath();
+      c.arc(ex, ey, G.surprised ? er + 1 : er, 0, TAU);
+      c.fill();
+      c.fillStyle = MC.line;
+      c.beginPath();
+      c.arc(ex + 2 + G.look, ey + (G.surprised ? 0 : 1), 2.8, 0, TAU);
+      c.fill();
+      if (!G.surprised) {
+        c.fillStyle = MC.skin;
+        c.fillRect(ex - 9, ey - 9, 18, 7.5); // heavy, unimpressed lids
+        ink([ex - 7, ey - 1.5, ex, ey - 2.6, ex + 7, ey - 1.5], 394 + q, { w: 1.8 });
+      }
+    });
+    // squarish glasses
+    ink('M-10 -298 C-10 -301 13 -302 14 -298 C15 -292 15 -284 13 -280 C8 -278 -5 -278 -9 -280 C-11 -286 -11 -292 -10 -298 Z', 395, { w: 2.4 });
+    ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.4 });
+    ink('M-10 -293 L-18 -290', 397, { w: 1.8 });
+    ink('M14 -292 C15 -294 16 -294 17 -292', 402, { w: 1.6 });
+    // brows and mouth
+    if (G.surprised) {
+      ink('M-7 -309 Q2 -315 10 -310', 398, { w: 2 });
+      ink('M19 -309 Q26 -314 32 -309', 399, { w: 2 });
+      ink('M16 -265 C16 -271 23 -271 23 -265 C23 -260 16 -260 16 -265 Z', 400, { w: 1.8 });
+    } else {
+      ink('M-7 -305 Q2 -307 10 -305', 398, { w: 2 });
+      ink('M19 -305 Q26 -306.5 32 -305', 399, { w: 2 });
+      ink('M13 -265 C17 -263 22 -263 26 -266', 400, { w: 2 });
     }
-  });
-  // squarish glasses
-  ink('M-10 -298 C-10 -301 13 -302 14 -298 C15 -292 15 -284 13 -280 C8 -278 -5 -278 -9 -280 C-11 -286 -11 -292 -10 -298 Z', 395, { w: 2.6 });
-  ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.6 });
-  ink('M-10 -293 L-18 -290', 397, { w: 2.0 });
-  // brows and mouth
-  if (G.surprised) {
-    ink('M-7 -309 Q2 -315 10 -310', 398, { w: 2.2 });
-    ink('M19 -309 Q26 -314 32 -309', 399, { w: 2.2 });
-    ink('M16 -265 C16 -271 23 -271 23 -265 C23 -260 16 -260 16 -265 Z', 400, { w: 2.0 });
-  } else {
-    ink('M-7 -305 Q2 -307 10 -305', 398, { w: 2.2 });
-    ink('M19 -305 Q26 -306.5 32 -305', 399, { w: 2.2 });
-    ink('M13 -265 C17 -263 22 -263 26 -266', 400, { w: 2.3 });
-    ink('M16 -259 Q20 -258 23 -260', 401, { w: 1.5, al: 0.6 });
+    // freckles and a little warmth in her cheek
+    Pen.glow(24, -273, 7, 4, 0.25, '210,110,80');
+    [[-4, -274], [1, -276], [3, -271]].forEach(([fx, fy]) => ((c.fillStyle = MC.skinS), c.beginPath(), c.arc(fx, fy, 1, 0, TAU), c.fill()));
   }
   Pen.k = k0;
   c.restore();
