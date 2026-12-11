@@ -335,8 +335,11 @@ function drawMavis(x) {
     const shoe = P('M-16 -8 C-24 4 -22 19 -10 21 C14 24 46 23 58 18 C66 12 62 1 47 -2 C34 -5 22 -10 14 -17 C4 -22 -10 -19 -16 -8 Z');
     body(shoe, s + 5);
     hatch(shoe, COL.dad, s + 6, { gap: 7, w: 2.0 });
-    ink('M-20 12 C4 16 36 15 61 12', s + 7, { w: 2.4 });
-    ink('M14 -12 L22 -4 M20 -15 L28 -7', s + 8, { w: 1.6 });
+    ink('M-20 12 C4 16 36 15 61 12', s + 7, { w: 2.2 }); // sole
+    ink('M38 -3 C42 4 44 10 44 14', s + 8, { w: 1.5, al: 0.85 }); // toe cap
+    ink('M12 -14 L20 -8', s + 9, { w: 1.5 });
+    ink('M18 -17 L26 -10', s + 10, { w: 1.5 });
+    ink('M24 -16 L31 -7', s + 11, { w: 1.5 });
     c.restore();
   }
 
@@ -377,13 +380,14 @@ function drawMavis(x) {
   // front arm: a sleeve from the shoulder, elbow down, forearm across to the books
   body(noodle([15, -250], [24, -214], [46, -226], 10, 8), 370, { w: 3.4 });
   ink('M41 -232 C43 -228 44 -224 43 -220', 371, { w: 1.4, al: 0.85 }); // cuff
-  // a big cartoon hand: thumb over the top, fingers wrapped round the front
-  body('M44 -240 C46 -246 54 -248 58 -243 C63 -246 69 -241 67 -235 C71 -232 70 -225 65 -224 C66 -218 60 -214 55 -217 C50 -213 43 -217 43 -224 C40 -228 41 -236 44 -240 Z', 372, { w: 3.0 });
-  ink('M57 -242 C59 -237 59 -232 57 -228', 373, { w: 1.4 });
-  ink('M66 -235 C63 -232 61 -229 60 -226', 374, { w: 1.4 });
-  ink('M62 -224 C60 -222 58 -220 57 -218', 375, { w: 1.4, al: 0.8 });
+  // a big cartoon hand: the back of it, a thumb over the top book, three fingers curled down the front
+  body('M40 -237 C43 -245 54 -246 59 -241 C61 -236 60 -229 57 -225 C51 -221 44 -223 41 -228 C39 -231 39 -234 40 -237 Z', 372, { w: 3.0 });
+  body(noodle([44, -241], [48, -249], [57, -249], 7, 6), 373, { w: 2.8 });
+  body(noodle([57, -242], [66, -240], [66, -231], 7, 6), 374, { w: 2.8 });
+  body(noodle([57, -235], [65, -233], [64, -225], 7, 6), 375, { w: 2.8 });
+  body(noodle([55, -229], [62, -226], [60, -219], 6.5, 5.5), 376, { w: 2.8 });
   // a neck that sits under the middle of her head
-  body('M2 -296 C3 -280 2 -266 0 -252 L11 -252 C11 -266 11 -280 13 -296 Z', 376, { inner: false });
+  body('M0 -296 C2 -280 1 -266 -1 -252 L12 -252 C12 -266 12 -280 15 -296 Z', 377, { inner: false });
   // her big head follows a moment after her body, tipped forward to balance
   c.translate(6, -292);
   c.rotate(0.06 + Math.sin(ph - 0.6) * 0.04 * walk + Math.sin(G.t * 0.55) * 0.025 * (1 - walk) + G.look * 0.01);
