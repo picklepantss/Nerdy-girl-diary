@@ -447,6 +447,39 @@ const MC = {
   shoe: '#c9564a', shoeS: '#8e3329',
   bookA: '#7f9c5c', bookB: '#b9574d'
 };
+// chalky tooth laid over her flat colours, so she sits in the drawing instead of on top of it
+let GRAIN = null;
+function grainPat() {
+  if (!GRAIN) {
+    const t = document.createElement('canvas');
+    t.width = t.height = 128;
+    const x = t.getContext('2d'),
+      im = x.createImageData(128, 128),
+      r = mulberry(17);
+    for (let i = 0; i < 128 * 128; i++) {
+      const v = r(),
+        l = v < 0.55 ? 255 : 30;
+      im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = l;
+      im.data[i * 4 + 3] = Math.pow(Math.abs(v - 0.55) * 2, 1.4) * 120;
+    }
+    x.putImageData(im, 0, 0);
+    // and a few dry strokes, like the side of a chalk stick dragged across
+    x.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const a = r() * 128, b = r() * 128, L = 6 + r() * 14;
+      x.strokeStyle = r() < 0.6 ? 'rgba(255,245,225,.35)' : 'rgba(40,20,8,.3)';
+      x.lineWidth = 0.8 + r() * 0.8;
+      x.beginPath();
+      x.moveTo(a, b);
+      x.lineTo(a + L * 0.5, b - L);
+      x.stroke();
+    }
+    GRAIN = ctx.createPattern(t, 'repeat');
+  }
+  const s = 1.3 / Pen.k;
+  GRAIN.setTransform(new DOMMatrix([s, 0, 0, s, 0, 0]));
+  return GRAIN;
+}
 function drawMavis(x) {
   // two passes: first a thick cream line round every part, which the second pass's fills
   // cover on the inside, leaving one bold outline round her whole silhouette.
@@ -462,10 +495,22 @@ function drawMavisPass(x, halo) {
   const pts = d => (typeof d === 'string' ? P(d) : d);
   const ink = halo ? () => {} : (d, seed, o) => Pen.line(pts(d), Object.assign({ w: 2.4, j: 0.6, seed, ink: 1, col: MC.line }, o));
   const body = halo
-    ? (d, seed) => Pen.line(pts(d), { close: true, w: 10, j: 0.5, seed, ink: 1, col: COL.chalk })
-    : (d, seed, fill, o) => Pen.shape(pts(d), Object.assign({ fill, w: 2.2, j: 0.6, seed, ink: 1, col: MC.line }, o));
+    ? (d, seed) => Pen.line(pts(d), { close: true, w: 8, j: 1.3, seed, ink: 1, col: COL.chalk })
+    : (d, seed, fill, o) => {
+        const q = pts(d);
+        Pen.fill(q, fill);
+        tex(q);
+        Pen.line(q, Object.assign({ close: true, w: 2.2, j: 0.9, seed, ink: 1, col: MC.line }, o));
+      };
+  function tex(q) {
+    c.globalAlpha = 0.28;
+    c.fillStyle = grainPat();
+    Pen.path(c, q);
+    c.fill();
+    c.globalAlpha = 1;
+  }
   const hatch = halo ? () => {} : (d, col, seed, o) => Pen.hatch(pts(d), Object.assign({ al: 0.55, gap: 10, w: 2, col, seed, ink: 1 }, o));
-  const flat = halo ? () => {} : (d, col) => Pen.fill(pts(d), col);
+  const flat = halo ? () => {} : (d, col) => (Pen.fill(pts(d), col), tex(pts(d)));
   c.save();
   c.translate(x, 4);
   c.scale(MS, MS);
@@ -486,7 +531,7 @@ function drawMavisPass(x, halo) {
       p = ph + i * Math.PI,
       a1 = Math.sin(p) * 0.3 * walk, // thigh swing
       bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.62 + 0.05) * walk, // knee folds only while the foot swings through; the planted leg stays nearly straight
-      hx = i ? 7 : -7,
+      hx = (i ? 1 : -1) * (2 + 6 * (1 - walk)), // hips together mid-stride so the legs open in a V; apart when she stands
       hy = -134 + bob,
       kx = hx + Math.sin(a1) * 62,
       ky = hy + Math.cos(a1) * 62,
@@ -537,9 +582,10 @@ function drawMavisPass(x, halo) {
   const torso = 'M-18 -238 C-28 -234 -30 -216 -28 -200 C-27 -192 -26 -186 -25 -180 C-8 -176 12 -176 27 -180 C28 -194 29 -214 28 -226 C27 -236 20 -240 12 -241 C2 -243 -10 -242 -18 -238 Z';
   body(torso, 350, MC.card);
   hatch(torso, MC.cardS, 351, { slant: 0.12, gap: 12, al: 0.45 });
-  const shirt = 'M-4 -242 C-2 -220 -3 -198 -5 -180 L11 -180 C10 -198 10 -220 12 -242 Z';
+  const shirt = 'M-4 -242 C-2 -228 -3 -214 -4 -204 L11 -204 C10 -214 10 -228 12 -242 Z';
   body(shirt, 352, MC.shirt);
-  for (let q = 0; q < 2; q++) ink([-4, -196 + q * 9, 10, -197 + q * 9], 353 + q, { w: 2.2, col: MC.stripe });
+  ink('M3 -204 C3 -196 2 -188 2 -180', 353, { w: 1.6 });
+  if (!halo) [-196, -186].forEach(by => ((c.fillStyle = MC.line), c.beginPath(), c.arc(6, by, 1.8, 0, TAU), c.fill()));
   ink('M-4 -242 C-10 -236 -12 -228 -9 -220', 359, { w: 1.8 }); // collar
   // two books, big and plain, held flat against her chest
   c.save();
@@ -558,22 +604,25 @@ function drawMavisPass(x, halo) {
   body(armF, 370, MC.card);
   hatch(armF, MC.cardS, 371, { slant: -0.6, gap: 9, al: 0.45 });
   ink([45, -213, 47, -199], 374, { w: 1.6 }); // cuff
-  const hand = 'M46 -216 C52 -224 64 -223 64 -213 C64 -205 56 -200 48 -203 C44 -206 44 -212 46 -216 Z';
+  const hand = 'M44 -214 C45 -222 54 -226 60 -221 C65 -216 64 -207 58 -203 C52 -199 45 -203 44 -214 Z';
   body(hand, 372, MC.skin);
-  ink('M53 -219 C58 -218 60 -214 58 -210', 373, { w: 1.3 }); // thumb
+  ink('M50 -219 C55 -220 59 -217 59 -213', 373, { w: 1.3 }); // curled fingers
+  ink('M49 -212 C53 -213 57 -210 57 -206', 376, { w: 1.3 });
   // neck
-  body('M-4 -262 C-4 -252 -5 -246 -6 -238 L13 -238 C12 -246 12 -254 12 -262 Z', 375, MC.skinS);
+  body('M-5 -256 C-5 -250 -6 -244 -7 -238 L14 -238 C13 -244 13 -250 13 -256 Z', 375, MC.skinS);
   // her head follows a moment after her body, and tips as she looks about
   c.translate(4, -250);
   c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
-  c.translate(-4, 250 + Math.sin(ph * 2 - 0.9) * 1.6 * walk);
+  c.translate(-4, 257 + Math.sin(ph * 2 - 0.9) * 1.6 * walk); // head sits a little low and forward: a reader's slouch
   const hb = -Math.cos(ph * 2 - 1.3) * 2.4 * walk + Math.sin(G.windT * 1.7) * 0.9; // hair bounces, and lifts in the breeze
   // the bob: one shape behind the face
-  const hairB = 'M-34 -256 C-46 -296 -40 -342 2 -348 C38 -352 50 -326 42 -296 L26 -296 L-14 -262 C-18 -254 -26 -250 -34 -256 Z';
+  const hairB = 'M-12 -262 C-14 -252 -24 -246 -34 -250 C-40 -252 -43 -258 -45 -266 C-48 -282 -47 -300 -44 -316 C-42 -324 -42 -330 -36 -336 C-30 -346 -16 -351 0 -351 C22 -352 42 -342 47 -320 C50 -308 47 -298 42 -292 L26 -296 Z';
   c.save();
   c.translate(-hb * 0.5, hb);
   body(hairB, 380, MC.hair);
-  flat('M-34 -256 C-42 -280 -42 -300 -36 -318 C-30 -300 -26 -280 -20 -262 C-24 -254 -30 -252 -34 -256 Z', MC.hairS);
+  flat('M-45 -266 C-48 -282 -47 -300 -44 -316 C-40 -300 -34 -280 -22 -258 C-28 -250 -40 -252 -45 -266 Z', MC.hairS);
+  ink('M-40 -306 C-38 -290 -34 -276 -28 -264', 382, { w: 1.3, col: MC.hairS });
+  ink('M-32 -258 C-30 -254 -26 -252 -22 -253', 379, { w: 1.4 });
   c.restore();
   // face in three-quarter view
   body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 30 -266 C33 -273 33 -280 34 -284 C40 -286 41 -292 35 -295 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383, MC.skin);
@@ -620,6 +669,7 @@ function drawMavisPass(x, halo) {
     ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.4 });
     ink('M-10 -293 L-18 -290', 397, { w: 1.8 });
     ink('M14 -292 C15 -294 16 -294 17 -292', 402, { w: 1.6 });
+    ink('M23 -277 C21 -272 24 -268 29 -270', 403, { w: 2 }); // a small nose under the bridge of her glasses
     // brows and mouth
     if (G.surprised) {
       ink('M-7 -309 Q2 -315 10 -310', 398, { w: 2 });
