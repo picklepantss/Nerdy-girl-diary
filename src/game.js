@@ -310,7 +310,7 @@ function drawMavis(x) {
       a1 = Math.sin(p) * 0.28 * walk,
       bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.62 + 0.06) * walk,
       hx = i ? 6 : -6,
-      hy = -156 + bob,
+      hy = -158 + bob,
       kx = hx + Math.sin(a1) * 76,
       ky = hy + Math.cos(a1) * 76,
       a2 = a1 - bend,
@@ -320,7 +320,7 @@ function drawMavis(x) {
     for (let q = 0; q <= 8; q++) {
       const t = q / 8, u = 1 - t;
       js.push([u * u * hx + 2 * u * t * cx + t * t * fx, u * u * hy + 2 * u * t * cy + t * t * fy]);
-      ws.push(8.5 - t * 2.5);
+      ws.push(8 - t * 2);
     }
     body(limb(js, ws), s);
     // slouchy sock bunched at the ankle
@@ -342,122 +342,104 @@ function drawMavis(x) {
 
   c.translate(0, bob);
   // she walks hips-first with her shoulders a little back, sways with each step
-  c.translate(0, -156);
-  c.rotate(-0.06 + Math.sin(ph) * 0.012 * walk + Math.sin(G.t * 0.9) * 0.006);
-  c.translate(0, 156);
-  // pleated skirt that flares out, swinging a beat behind her legs
+  c.translate(0, -158);
+  c.rotate(-0.05 + Math.sin(ph) * 0.012 * walk + Math.sin(G.t * 0.9) * 0.006);
+  c.translate(0, 158);
+  // short, full pleated skirt with a wavy hem, swinging a beat behind her legs
   c.save();
-  c.translate(0, -192);
+  c.translate(0, -198);
   c.rotate(Math.sin(ph + 0.7) * 0.04 * walk + Math.sin(G.windT * 1.3) * 0.016);
-  c.translate(0, 192);
-  const skirt = 'M-17 -194 C-26 -178 -40 -160 -52 -142 C-38 -138 -26 -144 -16 -138 C-4 -144 8 -138 18 -142 C28 -136 40 -140 54 -143 C44 -162 32 -178 22 -194 C6 -198 -4 -198 -17 -194 Z';
-  body(skirt, 340);
-  hatch(skirt, COL.blue, 341, { slant: 0.18, gap: 9 });
-  ink('M-6 -194 C-9 -176 -13 -158 -16 -139', 342, { w: 1.8, al: 0.8 });
-  ink('M8 -195 C10 -176 14 -158 18 -142', 343, { w: 1.8, al: 0.8 });
+  c.translate(0, 198);
+  body('M-15 -199 C-23 -185 -33 -167 -41 -151 C-28 -147 -16 -151 -4 -147 C8 -151 20 -147 32 -151 C36 -150 40 -151 44 -152 C36 -167 26 -185 18 -199 C6 -202 -5 -202 -15 -199 Z', 340);
+  ink('M-5 -199 C-9 -183 -14 -166 -18 -149', 342, { w: 1.6, al: 0.85 });
+  ink('M6 -200 C7 -183 8 -166 9 -149', 343, { w: 1.6, al: 0.85 });
+  ink('M14 -199 C19 -183 24 -166 30 -150', 344, { w: 1.6, al: 0.85 });
   c.restore();
-  // back arm, a thin noodle tucked behind the books
-  const armB = noodle([-10, -246], [-18, -214], [12, -212], 7.5, 6.5);
-  body(armB, 345, { w: 3.2 });
-  hatch(armB, COL.gold, 346, { al: 0.7, gap: 8 });
-  // small cardigan over a striped shirt
-  const torso = 'M-13 -252 C-22 -247 -24 -228 -22 -210 C-21 -202 -20 -196 -19 -189 C-6 -186 10 -186 22 -189 C24 -204 25 -226 22 -240 C20 -250 12 -254 4 -255 C-3 -256 -9 -255 -13 -252 Z';
-  body(torso, 350);
-  hatch(torso, COL.gold, 351, { gap: 9 });
-  const shirt = 'M-2 -255 C0 -234 -1 -210 -3 -189 L10 -189 C9 -210 9 -234 11 -255 Z';
-  body(shirt, 352, { w: 2.4 });
-  for (let q = 0; q < 5; q++) ink([-2, -244 + q * 12, 10, -245 + q * 12], 353 + q, { w: 1.8, col: COL.green });
-  // the books she's hugging
+  // back arm: shoulder, elbow, forearm tucked up under the books
+  body(noodle([-12, -248], [-18, -214], [12, -210], 9, 7.5), 345, { w: 3.2 });
+  // cardigan with real shoulders, open down the front
+  body('M-4 -259 C-14 -258 -20 -253 -21 -245 C-22 -231 -18 -215 -16 -202 C-17 -197 -19 -193 -20 -189 C-6 -186 10 -186 22 -189 C20 -195 18 -199 17 -203 C19 -217 22 -233 20 -247 C18 -255 12 -259 4 -259 Z', 350);
+  ink('M-3 -259 L4 -243 L11 -259', 351, { w: 1.8 }); // v-neck
+  ink('M4 -243 C4 -227 3 -209 2 -189', 352, { w: 1.6, al: 0.85 }); // the opening
+  // the books she's hugging: three, with their spines showing
   c.save();
-  c.translate(26, -224);
-  c.rotate(-0.16);
+  c.translate(28, -222);
+  c.rotate(-0.12);
   [
-    ['M-26 4 C-10 2 12 3 28 5 L28 18 C12 16 -10 16 -25 18 Z', COL.green],
-    ['M-22 -12 C-8 -14 14 -13 30 -11 L30 4 C14 2 -8 2 -22 4 Z', COL.dad],
-    ['M-17 -26 C-4 -28 10 -27 24 -25 L24 -12 C10 -13 -4 -13 -17 -12 Z', COL.chalk]
-  ].forEach(([d, col], q) => {
-    body(d, 360 + q * 3, { w: 3.1 });
-    hatch(d, col, 361 + q * 3, { gap: 6.5, w: 1.9, slant: 0.6 });
+    ['M-22 5 C-8 3 12 4 28 6 L28 18 C12 16 -8 16 -21 18 Z', 'M-14 6 L-14 17'],
+    ['M-19 -10 C-6 -12 14 -11 30 -9 L30 5 C14 3 -6 3 -19 5 Z', 'M-11 -10 L-11 4'],
+    ['M-15 -24 C-3 -26 11 -25 24 -23 L24 -10 C11 -11 -3 -11 -15 -10 Z', 'M-8 -24 L-8 -11']
+  ].forEach(([d, spine], q) => {
+    body(d, 360 + q * 3, { w: 3.0 });
+    ink(spine, 361 + q * 3, { w: 1.3, al: 0.8 });
   });
   c.restore();
-  // front arm: a long noodle that loops round the books, ending in a mitten hand
-  const armF = noodle([14, -248], [30, -214], [46, -222], 8, 6.5);
-  body(armF, 370, { w: 3.4 });
-  // a big cartoon hand, fingers curled over the top book
-  body('M42 -228 C42 -238 50 -244 56 -240 C60 -246 68 -243 67 -236 C72 -234 72 -227 67 -224 C69 -218 63 -213 57 -216 C52 -211 44 -214 42 -222 Z', 372, { w: 3.0 });
-  ink('M55 -240 C57 -235 57 -230 55 -226', 373, { w: 1.5 });
-  ink('M66 -236 C63 -233 61 -230 60 -226', 374, { w: 1.5 });
-  // long thin neck
-  body('M1 -292 C1 -280 0 -266 -1 -250 L7 -250 C6 -266 6 -280 7 -292 Z', 375, { inner: false });
-  // her big head follows a moment after her body, and tips as she looks about
-  c.translate(4, -288);
-  c.rotate(0.07 + Math.sin(ph - 0.6) * 0.04 * walk + Math.sin(G.t * 0.55) * 0.025 * (1 - walk) + G.look * 0.01);
-  c.translate(-4, 288 + Math.sin(ph * 2 - 0.9) * 2 * walk);
+  // front arm: a sleeve from the shoulder, elbow down, forearm across to the books
+  body(noodle([15, -250], [24, -214], [46, -226], 10, 8), 370, { w: 3.4 });
+  ink('M41 -232 C43 -228 44 -224 43 -220', 371, { w: 1.4, al: 0.85 }); // cuff
+  // a big cartoon hand: thumb over the top, fingers wrapped round the front
+  body('M44 -240 C46 -246 54 -248 58 -243 C63 -246 69 -241 67 -235 C71 -232 70 -225 65 -224 C66 -218 60 -214 55 -217 C50 -213 43 -217 43 -224 C40 -228 41 -236 44 -240 Z', 372, { w: 3.0 });
+  ink('M57 -242 C59 -237 59 -232 57 -228', 373, { w: 1.4 });
+  ink('M66 -235 C63 -232 61 -229 60 -226', 374, { w: 1.4 });
+  ink('M62 -224 C60 -222 58 -220 57 -218', 375, { w: 1.4, al: 0.8 });
+  // a neck that sits under the middle of her head
+  body('M2 -296 C3 -280 2 -266 0 -252 L11 -252 C11 -266 11 -280 13 -296 Z', 376, { inner: false });
+  // her big head follows a moment after her body, tipped forward to balance
+  c.translate(6, -292);
+  c.rotate(0.06 + Math.sin(ph - 0.6) * 0.04 * walk + Math.sin(G.t * 0.55) * 0.025 * (1 - walk) + G.look * 0.01);
+  c.translate(-6, 292 + Math.sin(ph * 2 - 0.9) * 2 * walk);
   const hb = -Math.cos(ph * 2 - 1.3) * 3 * walk + Math.sin(G.windT * 1.7) * 1.1; // hair bounces, and lifts in the breeze
-  // a helmet of a bob that flips out at the ends
-  const hairB = 'M-30 -292 C-48 -322 -44 -382 0 -394 C36 -400 54 -380 46 -352 L30 -342 L-8 -300 C-14 -284 -34 -276 -46 -286 C-40 -287 -34 -288 -30 -292 Z';
+  // face side-on: high forehead, a nose that leads the way, a wide mouth, a small round chin
+  body('M36 -378 C42 -368 45 -358 45 -349 C52 -341 64 -335 67 -327 C69 -320 62 -317 54 -319 C51 -319 50 -316 51 -312 C52 -308 49 -306 49 -303 C50 -300 51 -298 49 -295 C46 -287 36 -283 26 -283 C12 -283 0 -291 -10 -303 C-30 -307 -44 -323 -44 -343 C-44 -373 -22 -393 4 -393 C20 -393 30 -387 36 -378 Z', 383);
+  // a chin-length bob: blunt scalloped bangs, flipping out at the ends
   c.save();
-  c.translate(-hb * 0.5, hb);
-  body(hairB, 380);
-  hatch(hairB, COL.toby, 381, { slant: -0.35, al: 0.85, gap: 12 });
+  c.translate(-hb * 0.4, hb * 0.5);
+  const hair = 'M47 -375 C41 -380 35 -378 31 -372 C25 -379 17 -379 12 -372 C7 -379 -1 -379 -6 -372 C-10 -350 -10 -322 -6 -304 C-4 -297 2 -292 8 -290 C-4 -284 -16 -286 -24 -292 C-34 -287 -48 -285 -60 -284 C-52 -294 -54 -320 -54 -342 C-54 -380 -24 -402 8 -401 C34 -400 52 -388 47 -375 Z';
+  body(hair, 380, { w: 4.0 });
+  ink('M-30 -388 C-44 -372 -46 -340 -44 -310', 381, { w: 1.4, al: 0.75 });
+  ink('M-18 -394 C-30 -380 -32 -356 -30 -320', 382, { w: 1.4, al: 0.6 });
+  ink('M18 -398 C10 -392 4 -384 0 -374', 384, { w: 1.4, al: 0.6 });
   c.restore();
-  // face side-on, with a nose that leads the way
-  body('M-26 -300 C-32 -330 -22 -372 10 -380 C30 -384 40 -370 38 -352 C38 -344 38 -339 41 -335 C49 -328 59 -323 63 -317 C65 -311 59 -308 51 -309 C47 -309 44 -308 44 -305 C44 -301 41 -298 42 -295 C44 -291 41 -288 38 -284 C32 -276 18 -273 6 -275 C-10 -278 -22 -288 -26 -300 Z', 383);
-  ink('M-2 -336 C-14 -341 -17 -321 -5 -318', 384, { w: 2.2 }); // ear
-  ink('M-6 -331 C-10 -329 -10 -325 -6 -324', 385, { w: 1.3, al: 0.7 });
-  // a lock of hair in front of the ear, flipping out at the jaw, and blunt bangs
-  c.save();
-  c.translate(-hb * 0.3, hb * 0.6);
-  const lock = 'M-20 -356 C-28 -330 -30 -304 -22 -288 C-18 -284 -12 -284 -8 -288 C-12 -300 -12 -324 -8 -348 Z';
-  body(lock, 386, { w: 3.1 });
-  hatch(lock, COL.toby, 387, { slant: -0.3, al: 0.85 });
-  c.restore();
-  const fringe = 'M-22 -348 C-28 -380 0 -396 22 -392 C42 -388 52 -374 45 -357 C40 -365 31 -365 26 -359 C21 -367 11 -368 6 -361 C1 -368 -9 -367 -13 -359 C-16 -353 -19 -349 -22 -348 Z';
-  body(fringe, 388, { w: 3.7 });
-  hatch(fringe, COL.toby, 389, { slant: -0.5, al: 0.85, gap: 12 });
-  ink('M-4 -384 C8 -389 22 -388 34 -381', 390, { w: 1.6, al: 0.75 });
-  ink('M-36 -330 C-38 -312 -36 -298 -30 -292', 391, { w: 1.4, al: 0.7 });
-  ink('M-26 -372 C-32 -360 -34 -346 -34 -334', 392, { w: 1.4, al: 0.7 });
-  // big round cartoon eyes that bulge past her face, behind square glasses
+  // big round eyes, touching, bulging past the edge of her face
   later(() => {
     const blink = G.blink > 0 && !G.surprised;
     [
-      [14, -340, 11, 15],
-      [35, -340, 9, 14]
+      [25, -348, 11, 14],
+      [45, -349, 9, 13]
     ].forEach(([ex, ey, rx, ry], q) => {
       if (blink) return ink([ex - rx, ey + 3, ex, ey + 5, ex + rx, ey + 3], 393 + q, { w: 2.2 });
       const sur = G.surprised ? 1.12 : 1,
         eye = Pen.oval(ex, ey, rx * sur, ry * sur, 18, 0, 0);
       Pen.fill(eye, COL.paper);
-      Pen.line(eye, { close: true, ink: 1, w: 2.2, j: 0.4, seed: 393 + q });
-      Pen.dot(ex + 3 + G.look * 1.6, ey + (G.surprised ? -1 : 4), G.surprised ? 2.4 : 3.2, COL.chalk);
+      Pen.line(eye, { close: true, ink: 1, w: 2.1, j: 0.4, seed: 393 + q });
+      Pen.dot(ex + 3 + G.look * 1.6, ey + (G.surprised ? -1 : 4), G.surprised ? 2.3 : 3, COL.chalk);
       if (!G.surprised) {
         // lids a third of the way down: awake, unimpressed
         c.fillStyle = COL.paper;
         c.fillRect(ex - rx - 2, ey - ry - 2, rx * 2 + 4, ry * 0.65 + 2);
-        ink([ex - rx, ey - ry * 0.35, ex, ey - ry * 0.42 - 1, ex + rx, ey - ry * 0.35], 395 + q, { w: 2.2 });
+        ink([ex - rx, ey - ry * 0.35, ex, ey - ry * 0.42 - 1, ex + rx, ey - ry * 0.35], 395 + q, { w: 2.1 });
       }
     });
   });
   // square glasses
-  ink('M-1 -360 C7 -362 21 -362 27 -360 C28 -350 28 -330 27 -321 C20 -319 6 -319 0 -321 C-2 -332 -2 -350 -1 -360 Z', 397, { w: 2.4 });
-  ink('M27 -360 C33 -361 42 -361 47 -359 C48 -350 48 -330 47 -322 C41 -320 33 -320 27 -321', 398, { w: 2.4 });
-  ink('M-1 -344 L-12 -337', 399, { w: 1.8 });
-  // nostril on the big nose
-  ink('M48 -313 C51 -311 54 -311.5 55.5 -314', 405, { w: 1.7 });
+  ink('M11 -365 C17 -366 31 -366 36 -365 C37 -356 37 -340 36 -332 C30 -330 17 -330 12 -332 C10 -340 10 -356 11 -365 Z', 397, { w: 2.3 });
+  ink('M36 -365 C42 -366 51 -366 56 -364 C57 -356 57 -340 56 -333 C50 -331 42 -331 36 -332', 398, { w: 2.3 });
+  ink('M11 -352 L-6 -348', 399, { w: 1.8 });
+  // nostril
+  ink('M54 -320 C57 -318 60 -318.5 61.5 -321', 405, { w: 1.6 });
   // brows and mouth
   if (G.surprised) {
-    ink('M2 -374 Q13 -382 24 -375', 400, { w: 2.4 });
-    ink('M30 -375 Q37 -381 45 -375', 401, { w: 2.4 });
-    ink('M30 -296 C30 -303 38 -303 38 -296 C38 -289 30 -289 30 -296 Z', 402, { w: 2.0 });
+    ink('M14 -381 Q24 -389 34 -382', 400, { w: 2.3 });
+    ink('M39 -382 Q46 -388 54 -381', 401, { w: 2.3 });
+    ink('M40 -301 C40 -308 48 -308 48 -301 C48 -294 40 -294 40 -301 Z', 402, { w: 2.0 });
   } else {
     // one brow flat, one lifted: she has an opinion about everything
-    ink('M3 -367 Q13 -368.5 24 -367', 400, { w: 2.4 });
-    ink('M31 -369 Q38 -376 46 -370', 401, { w: 2.4 });
-    // a wide lopsided smirk
-    ink('M16 -299 C24 -295 34 -296 42 -303', 402, { w: 2.4 });
-    ink('M40 -302 Q42.5 -300 41 -297', 403, { w: 1.4, al: 0.8 });
-    ink('M26 -291 Q31 -289.5 35 -291.5', 404, { w: 1.6, al: 0.75 });
+    ink('M15 -373 Q24 -374.5 33 -373', 400, { w: 2.3 });
+    ink('M39 -375 Q46 -382 54 -376', 401, { w: 2.3 });
+    // a wide smirk that curls up at the back corner
+    ink('M30 -306 C36 -302 43 -302 50 -306', 402, { w: 2.3 });
+    ink('M30.5 -306 Q27.5 -308 28.5 -311', 403, { w: 1.5 });
+    ink('M38 -297 Q42 -295.5 46 -297.5', 404, { w: 1.5, al: 0.75 });
   }
   live = true;
   for (const q of Q)
