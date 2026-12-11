@@ -268,9 +268,26 @@ function drawMavis(x) {
     walk = G.gait,
     ph = G.phase,
     bob = 122 * (1 - Math.cos(0.3 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // hips dip as both feet touch, rise over the planted foot; or breathing when she stands
-  const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 3.6, j: 0.85, seed, ink: 1 }, o));
-  const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.paper, w: 4.0, j: 0.85, seed, ink: 1 }, o));
-  const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.8, gap: 11, w: 2.4, col, seed, ink: 1 }, o));
+  // Everything is queued first, then drawn in three passes like an inked cartoon:
+  // 1) one bold outline round her whole silhouette, 2) the flat fills on top, which hide
+  // every place where parts overlap, 3) light inner lines, shading and the face.
+  const Q = [];
+  let live = false;
+  const pts = d => (typeof d === 'string' ? P(d) : d);
+  const put = (kind, a) => (live ? draw1(kind, a) : Q.push({ kind, a, m: c.getTransform() }));
+  const ink = (d, seed, o) => put('ink', [pts(d), Object.assign({ w: 3.0, j: 0.6, seed, ink: 1 }, o)]);
+  const body = (d, seed, o) => put('body', [pts(d), Object.assign({ w: 4.0, seed }, o)]);
+  const hatch = (d, col, seed, o) => put('hatch', [pts(d), Object.assign({ al: 0.8, gap: 11, w: 2.4, col, seed, ink: 1 }, o)]);
+  const later = f => put('fn', f);
+  function draw1(kind, a) {
+    if (kind === 'ink') Pen.line(a[0], a[1]);
+    else if (kind === 'hatch') Pen.hatch(a[0], a[1]);
+    else if (kind === 'fn') a();
+    else {
+      Pen.fill(a[0], COL.paper);
+      if (a[1].inner !== false) Pen.line(a[0], { close: true, ink: 1, w: 2.1, j: 0.5, seed: a[1].seed + 7, al: 0.9 });
+    }
+  }
   c.save();
   c.translate(x, 4);
   c.scale(MS, MS);
@@ -297,7 +314,6 @@ function drawMavis(x) {
       fx = kx + Math.sin(a2) * 60,
       fy = ky + Math.cos(a2) * 60;
     body(limb([[hx, hy], [kx, ky], [fx, fy]], [19, 15, 11]), s);
-    ink([kx - 5, ky - 1, kx + 4, ky + 2], s + 1, { w: 2.0, al: 0.7 });
     // slouchy sock
     const ux = (kx - fx) / 60, uy = (ky - fy) / 60;
     const sock = limb([[fx + ux * 26, fy + uy * 26], [fx + ux * 4, fy + uy * 4]], [15, 13]);
@@ -362,7 +378,7 @@ function drawMavis(x) {
   body('M46 -222 C53 -228 62 -223 60 -214 C58 -207 50 -205 45 -210 Z', 372, { w: 3.1 });
   ink('M51 -221 C55 -219 56 -215 54 -211', 373, { w: 1.8 });
   // neck
-  body('M-1 -258 C-1 -250 -2 -246 -3 -238 L10 -238 C9 -246 9 -252 10 -258 Z', 375, { w: 3.1 });
+  body('M-1 -260 C-1 -250 -2 -246 -3 -236 L10 -236 C9 -246 9 -252 10 -260 Z', 375, { inner: false });
   // her head follows a moment after her body, and tips as she looks about
   c.translate(4, -250);
   c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
@@ -387,6 +403,7 @@ function drawMavis(x) {
   hatch(fringe, COL.toby, 388, { slant: -0.5, al: 0.85 });
   ink('M-6 -334 C6 -339 18 -338 28 -331', 389, { w: 1.8, al: 0.7 });
   // eyes
+  later(() => {
   const blink = G.blink > 0 && !G.surprised;
   [
     [2, -288, 7],
@@ -404,6 +421,7 @@ function drawMavis(x) {
       ink([ex - 7, ey - 1.5, ex, ey - 2.6, ex + 7, ey - 1.5], 392 + q, { w: 2.0 });
     }
   });
+  });
   // squarish glasses
   ink('M-10 -298 C-10 -301 13 -302 14 -298 C15 -292 15 -284 13 -280 C8 -278 -5 -278 -9 -280 C-11 -286 -11 -292 -10 -298 Z', 395, { w: 2.6 });
   ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.6 });
@@ -418,6 +436,17 @@ function drawMavis(x) {
     ink('M19 -305 Q26 -306.5 32 -305', 399, { w: 2.2 });
     ink('M13 -265 C17 -263 22 -263 26 -266', 400, { w: 2.3 });
     ink('M16 -259 Q20 -258 23 -260', 401, { w: 1.5, al: 0.6 });
+  }
+  live = true;
+  for (const q of Q)
+    if (q.kind === 'body' && q.a[1].sil !== false) {
+      c.setTransform(q.m);
+      // a rounded, steady outer line, a touch thicker at her feet than her head
+      Pen.line(q.a[0], { close: true, ink: 1, w: 5.2, j: 0.55, seed: q.a[1].seed });
+    }
+  for (const q of Q) {
+    c.setTransform(q.m);
+    draw1(q.kind, q.a);
   }
   Pen.k = k0;
   c.restore();
