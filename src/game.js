@@ -392,7 +392,7 @@ function drawMavis(x) {
   hatch(hairB, COL.toby, 381, { slant: -0.35, al: 0.85 });
   c.restore();
   // face in three-quarter view: brow, nose, lips, chin
-  body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 30 -266 C33 -273 33 -280 34 -284 C40 -286 41 -292 35 -295 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383);
+  body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 29 -263 C31 -267 33 -270 35 -271 C41 -270 47 -272 45 -277 C42 -282 37 -289 35 -296 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383);
   ink('M-15 -294 C-22 -296 -24 -284 -17 -281', 384, { w: 2.4 }); // ear
   // a lock in front of the ear, and a soft fringe
   const lock = 'M-24 -308 C-30 -290 -30 -272 -20 -258 C-15 -264 -15 -282 -13 -300 Z';
@@ -418,7 +418,8 @@ function drawMavis(x) {
     if (!G.surprised) {
       c.fillStyle = COL.paper;
       c.fillRect(ex - 9, ey - 9, 18, 7.5); // heavy, unimpressed lids
-      ink([ex - 7, ey - 1.5, ex, ey - 2.6, ex + 7, ey - 1.5], 392 + q, { w: 2.0 });
+      ink([ex - 8, ey - 1.2, ex, ey - 2.8, ex + 8, ey - 1.6, ex + 10.5, ey - 3.4], 392 + q, { w: 2.4 });
+      ink([ex - 4, ey + 5.5, ex + 1, ey + 6.2, ex + 5, ey + 5.4], 394 + q * 9, { w: 1.2, al: 0.55 }); // a tired line under the eye
     }
   });
   });
@@ -426,16 +427,22 @@ function drawMavis(x) {
   ink('M-10 -298 C-10 -301 13 -302 14 -298 C15 -292 15 -284 13 -280 C8 -278 -5 -278 -9 -280 C-11 -286 -11 -292 -10 -298 Z', 395, { w: 2.6 });
   ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.6 });
   ink('M-10 -293 L-18 -290', 397, { w: 2.0 });
+  // nose: just the nostril under the tip, and a soft line where it meets her cheek
+  ink('M35.5 -272.5 C38 -270.5 41 -270.5 42.5 -272.5', 403, { w: 1.7 });
+  ink('M31 -284 C30 -280 30 -277 32 -275', 404, { w: 1.3, al: 0.55 });
   // brows and mouth
   if (G.surprised) {
     ink('M-7 -309 Q2 -315 10 -310', 398, { w: 2.2 });
     ink('M19 -309 Q26 -314 32 -309', 399, { w: 2.2 });
-    ink('M16 -265 C16 -271 23 -271 23 -265 C23 -260 16 -260 16 -265 Z', 400, { w: 2.0 });
+    ink('M17 -266 C17 -272 24 -272 24 -266 C24 -260 17 -260 17 -266 Z', 400, { w: 2.0 });
   } else {
-    ink('M-7 -305 Q2 -307 10 -305', 398, { w: 2.2 });
-    ink('M19 -305 Q26 -306.5 32 -305', 399, { w: 2.2 });
-    ink('M13 -265 C17 -263 22 -263 26 -266', 400, { w: 2.3 });
-    ink('M16 -259 Q20 -258 23 -260', 401, { w: 1.5, al: 0.6 });
+    // one brow flat, one lifted: she has an opinion about everything
+    ink('M-7 -305 Q2 -306.5 10 -305.5', 398, { w: 2.4 });
+    ink('M19 -307 Q26 -312 33 -308', 399, { w: 2.4 });
+    // a small lopsided smirk, with a lower lip under it
+    ink('M14 -263.5 C18 -262 23 -262.5 28 -266.5', 400, { w: 2.3 });
+    ink('M27.5 -266.5 Q29.5 -265 28.5 -263', 402, { w: 1.4, al: 0.8 });
+    ink('M17 -258.5 Q21 -257 24.5 -259', 401, { w: 1.6, al: 0.75 });
   }
   live = true;
   for (const q of Q)
