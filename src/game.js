@@ -5,40 +5,35 @@
 const cvs = document.getElementById('game'),
   ctx = cvs.getContext('2d');
 Pen.c = ctx;
-Pen.pen = true; // every line a clean pen stroke
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- the street, in drawing units. ground level is y = 0, up is negative ----------
-const YH = -52, // where trees stand on the lawn
-  HB = -96, // the houses sit further back, behind a deeper lawn...
-  HS = 1.3, // ...and are drawn bigger
+const YH = -52, // where houses meet the lawn
   YS = -10, // top edge of the sidewalk
   YC = 16; // curb
 const X13 = 1720,
   STOP = X13 - 125,
   CAM13 = X13 - 15;
 const HOUSES = [
-  { x: X13 - 1840, lit: [0, 3], roof: 0 },
-  { x: X13 - 1380, lit: [1, 2, 3], roof: 1 },
-  { x: X13 - 920, lit: [0], roof: 0, flowers: true },
-  { x: X13 - 460, lit: [1, 2], roof: 1 },
+  { x: 250, lit: [0, 3], roof: 0 },
+  { x: 610, lit: [1, 2, 3], roof: 1 },
+  { x: 970, lit: [0], roof: 0, flowers: true },
+  { x: 1330, lit: [1, 2], roof: 1 },
   { x: X13, lit: [], roof: 0, n13: true },
-  { x: X13 + 460, lit: [0, 2], roof: 1 }
+  { x: 2090, lit: [0, 2], roof: 1 }
 ];
-const TREES = [X13 - 1610, X13 - 690, X13 - 230, X13 + 230];
-// a point drawn on a house (house units) to where it lands on the street
-const onHouse = (hx, lx, ly) => [hx + (lx - hx) * HS, HB + (ly - YH) * HS];
+const TREES = [430, 1150, 1530, 1905];
 const POLES = [70, 790, 1510, 2230];
 const HOT = {
   mailbox: [X13 - 85, -66, 26],
-  window: [...onHouse(X13, X13 - 64, YH - 126), 40],
-  door: [...onHouse(X13, X13 + 14, YH - 36), 44],
+  window: [X13 - 64, YH - 126, 32],
+  door: [X13 + 14, YH - 36, 36],
   gnome: [X13 + 96, -30, 24]
 };
 const TUFTS = [];
 {
   const r = mulberry(31);
-  for (let x = -200; x < 2500; x += 9 + r() * 22) TUFTS.push([x, HB + 8 + r() * (YS - HB - 12), r() < 0.5 ? 2 : 3, Math.floor(r() * 1e5)]);
+  for (let x = -200; x < 2500; x += 9 + r() * 22) TUFTS.push([x, YH + 8 + r() * (YS - YH - 12), r() < 0.5 ? 2 : 3, Math.floor(r() * 1e5)]);
 }
 
 const LEAVES = [];
@@ -80,8 +75,8 @@ function resize() {
   cvs.width = Math.round(W * DPR);
   cvs.height = Math.round(H * DPR);
   tall = H > W * 1.15;
-  GY = Math.round(H * (tall ? 0.71 : 0.79));
-  K = clamp(Math.min(W / 300, GY / 455), 0.7, 2.8); // room for the whole house above the ground
+  K = clamp(Math.min(W / 300, H / 390), 0.7, 2.8);
+  GY = Math.round(H * (tall ? 0.71 : 0.76));
   TSZ = clamp(Math.round(Math.min(W * 0.075, H * 0.06)), 22, 40);
   paper = makePaper(W, H, DPR);
   Hand.wc.clear();
@@ -94,19 +89,6 @@ const pencil = (pts, seed, o) => Pen.line(pts, Object.assign({ kind: 'pencil', w
 const chalk = (pts, seed, o) => Pen.line(pts, Object.assign({ w: 2.6, seed }, o));
 
 function drawHouse(h, i) {
-  const c = ctx, k0 = Pen.k, kk0 = Pen.k0;
-  c.save();
-  c.translate(h.x, HB);
-  c.scale(HS, HS);
-  c.translate(-h.x, -YH);
-  Pen.k = k0 * HS;
-  Pen.k0 = kk0 * HS;
-  houseBody(h, i);
-  Pen.k = k0;
-  Pen.k0 = kk0;
-  c.restore();
-}
-function houseBody(h, i) {
   const x = h.x,
     s = 1000 * (i + 1),
     top = YH - 172,
@@ -133,16 +115,17 @@ function houseBody(h, i) {
     const weird = dark && k === 0 && G.weird > 0.01;
     if (on) {
       Pen.glow(wx + 21, wy + 24, 70, 62, 0.19 + 0.04 * Math.sin(G.t * 1.1 + s + k * 2), COL.warm);
+      Pen.fill(r, 'rgb(226,184,118)', 0.9);
       Pen.hatch(r, { gap: 6, slant: 0.5, w: 1.1, col: COL.gold, seed: s + 70 + k * 5, al: 0.5 });
     } else Pen.fill(r, COL.dark, 0.55);
     if (weird) {
       Pen.glow(wx + 21, wy + 24, 95, 85, 0.45 * G.weird, '190,255,150');
+      Pen.fill(r, 'rgb(196,246,160)', G.weird);
       // somebody in there
-      // somebody in there, drawn in the same white line
-      Pen.line(Pen.oval(wx + 21, wy + 22, 7, 8, 10, 5), { close: true, w: 1.6, col: COL.chalk, kind: 'pencil', seed: 7, al: G.weird });
-      Pen.line([wx + 8, wy + 48, wx + 12, wy + 33, wx + 30, wy + 33, wx + 34, wy + 48], { w: 1.6, col: COL.chalk, kind: 'pencil', seed: 8, al: G.weird });
+      Pen.fill(Pen.oval(wx + 21, wy + 22, 7, 8, 10, 5), COL.dark, G.weird);
+      Pen.fill([wx + 8, wy + 48, wx + 12, wy + 33, wx + 30, wy + 33, wx + 34, wy + 48], COL.dark, G.weird);
       const a = -1.2 + Math.sin(G.wave) * 0.5;
-      Pen.line([wx + 30, wy + 36, wx + 30 + Math.cos(a) * 13, wy + 36 + Math.sin(a) * 13], { w: 1.8, col: COL.chalk, kind: 'pencil', seed: 9, al: G.weird, still: true });
+      Pen.line([wx + 30, wy + 36, wx + 30 + Math.cos(a) * 13, wy + 36 + Math.sin(a) * 13], { w: 3, col: COL.dark, kind: 'pencil', seed: 9, al: G.weird, still: true });
     }
     pencil(r, s + 10 + k, { close: true, w: 1.4 });
     pencil([wx + 21, wy, wx + 21, wy + 48], s + 20 + k, { w: 1 });
@@ -177,16 +160,16 @@ function houseBody(h, i) {
 
 function drawTree(x, i) {
   const s = 20000 + i * 100;
-  const trunk = [x - 9, YH + 14, x - 5, YH - 112, x + 6, YH - 112, x + 10, YH + 14];
+  const trunk = [x - 7, YH + 14, x - 4, YH - 80, x + 5, YH - 80, x + 8, YH + 14];
   Pen.fill(trunk, COL.shade2);
-  pencil([x - 9, YH + 14, x - 5, YH - 112], s + 1, { w: 1.5 });
-  pencil([x + 10, YH + 14, x + 6, YH - 112], s + 2, { w: 1.5 });
+  pencil([x - 7, YH + 14, x - 4, YH - 80], s + 1, { w: 1.5 });
+  pencil([x + 8, YH + 14, x + 5, YH - 80], s + 2, { w: 1.5 });
   Pen.hatch(trunk, { gap: 5, slant: 0.4, w: 0.9, kind: 'pencil', seed: s + 3, al: 0.5 });
   const sw = Math.sin(G.windT * 0.8 + i * 1.7) * 2.4;
-  const top = Pen.oval(x + sw, YH - 176, 74, 70, 18, s + 4, 0.16);
+  const top = Pen.oval(x + sw, YH - 128, 56, 54, 18, s + 4, 0.16);
   Pen.shape(top, { fill: COL.shade2, w: 2.2, col: COL.pencil, seed: s + 5 });
-  [[-26, -8, 21], [16, -18, 23], [-5, 18, 19], [31, 13, 16]].forEach(([dx, dy, r], k) =>
-    pencil(Pen.arc(x + sw * 1.3 + dx, YH - 176 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
+  [[-20, -6, 16], [12, -14, 18], [-4, 14, 15], [24, 10, 12]].forEach(([dx, dy, r], k) =>
+    pencil(Pen.arc(x + sw * 1.3 + dx, YH - 128 + dy, r, r * 0.6, Math.PI * 1.05, Math.PI * 1.95, 7), s + 10 + k, { w: 1.1, al: 0.6 })
   );
 }
 
@@ -262,131 +245,162 @@ function limb(js, ws) {
   }
   return Lf.concat(Rt);
 }
-const MS = 0.42; // her scale on the street
+const MS = 0.43; // her scale on the street
 function drawMavis(x) {
-  // Drawn like a diary doodle: one even pen line, a big round head with dot eyes,
-  // a little C of a nose, a C for an ear, a narrow plain body, arms hanging straight
-  // down, thin legs. Shapes are filled with the page so lines behind her are hidden.
   const c = ctx,
     walk = G.gait,
     ph = G.phase,
-    W0 = 4.4, // the pen
-    bob = 116 * (1 - Math.cos(0.24 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1 * (1 - walk);
-  const pts = d => (typeof d === 'string' ? P(d) : d);
-  const pen = (d, seed, w, o) => Pen.line(pts(d), Object.assign({ ink: 1, w: w || W0, j: 0.35, seed }, o));
-  const fill = d => Pen.fill(pts(d), COL.paper);
-  const shape = (d, seed, w) => (fill(d), pen(d, seed, w, { close: true }));
+    bob = 122 * (1 - Math.cos(0.3 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // hips dip as both feet touch, rise over the planted foot; or breathing when she stands
+  const ink = (d, seed, o) => Pen.line(typeof d === 'string' ? P(d) : d, Object.assign({ w: 3.6, j: 0.85, seed, ink: 1 }, o));
+  const body = (d, seed, o) => Pen.shape(typeof d === 'string' ? P(d) : d, Object.assign({ fill: COL.paper, w: 4.0, j: 0.85, seed, ink: 1 }, o));
+  const hatch = (d, col, seed, o) => Pen.hatch(typeof d === 'string' ? P(d) : d, Object.assign({ al: 0.8, gap: 11, w: 2.4, col, seed, ink: 1 }, o));
   c.save();
   c.translate(x, 4);
   c.scale(MS, MS);
   const k0 = Pen.k;
   Pen.k = k0 * MS;
+  c.globalAlpha = 0.22;
+  c.fillStyle = COL.dark;
+  c.beginPath();
+  c.ellipse(-46, 8, 104, 9, 0, 0, TAU); // the low sun throws her shadow long behind her
+  c.fill();
+  c.globalAlpha = 1;
 
-  // legs: thin tubes, sock tops, small shoes
+  // legs that bend at the knee
   for (let i = 0; i < 2; i++) {
     const s = 300 + i * 20,
       p = ph + i * Math.PI,
-      a1 = Math.sin(p) * 0.24 * walk,
-      bend = Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.3 * walk,
-      hx = i ? 8 : -8,
-      hy = -126 + bob,
-      kx = hx + Math.sin(a1) * 58,
-      ky = hy + Math.cos(a1) * 58,
+      a1 = Math.sin(p) * 0.3 * walk, // thigh swing
+      bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.62 + 0.05) * walk, // knee folds only while the foot swings through; the planted leg stays nearly straight
+      hx = i ? 7 : -7,
+      hy = -134 + bob,
+      kx = hx + Math.sin(a1) * 62,
+      ky = hy + Math.cos(a1) * 62,
       a2 = a1 - bend,
-      fx = kx + Math.sin(a2) * 56,
-      fy = ky + Math.cos(a2) * 56;
-    shape(limb([[hx, hy], [kx, ky], [fx, fy]], [10, 10, 10]), s);
-    const ux = (kx - fx) / 56, uy = (ky - fy) / 56;
-    pen([fx + ux * 13 - uy * 5, fy + uy * 13 + ux * 5, fx + ux * 13 + uy * 5, fy + uy * 13 - ux * 5], s + 1, 3.4);
+      fx = kx + Math.sin(a2) * 60,
+      fy = ky + Math.cos(a2) * 60;
+    body(limb([[hx, hy], [kx, ky], [fx, fy]], [19, 15, 11]), s);
+    ink([kx - 5, ky - 1, kx + 4, ky + 2], s + 1, { w: 2.0, al: 0.7 });
+    // slouchy sock
+    const ux = (kx - fx) / 60, uy = (ky - fy) / 60;
+    const sock = limb([[fx + ux * 26, fy + uy * 26], [fx + ux * 4, fy + uy * 4]], [15, 13]);
+    body(sock, s + 2, { w: 3.1 });
+    hatch(sock, COL.chalk, s + 3, { gap: 6, w: 1.8, slant: 0.2, al: 0.9 });
+    // chunky sneaker
     c.save();
     c.translate(fx, fy);
-    c.rotate(-a2 * 0.6);
-    shape('M-7 -3 C-10 3 -7 8 0 8 L17 8 C24 8 25 2 19 -2 C13 -5 4 -6 -2 -6 C-5 -6 -7 -5 -7 -3 Z', s + 5);
+    c.rotate(-a2 * 0.7);
+    const shoe = P('M-12 -6 C-16 2 -15 12 -9 13 C6 15 24 14 33 12 C38 8 34 0 25 -2 C17 -4 11 -8 9 -13 Z');
+    body(shoe, s + 5);
+    hatch(shoe, COL.dad, s + 6, { gap: 6.5, w: 2.0 });
+    ink('M-14 9 C2 12 22 12 35 10', s + 7, { w: 2.4 });
     c.restore();
   }
 
   c.translate(0, bob);
-  c.translate(0, -126);
-  c.rotate(-0.07 + Math.sin(ph) * 0.008 * walk + Math.sin(G.t * 0.9) * 0.004); // body leans back, head pokes forward: a slouch
-  c.translate(0, 126);
-  // skirt
+  // she leans into the walk a little and sways with each step
+  c.translate(0, -134);
+  c.rotate(0.018 * walk + Math.sin(ph) * 0.01 * walk + Math.sin(G.t * 0.9) * 0.006);
+  c.translate(0, 134);
+  // skirt with pleats, swinging a beat behind her legs
   c.save();
-  c.translate(0, -158);
-  c.rotate(Math.sin(ph + 0.7) * 0.025 * walk + Math.sin(G.windT * 1.3) * 0.01);
-  c.translate(0, 158);
-  shape('M-17 -160 L-23 -124 L25 -124 L19 -160 Z', 340);
-  pen('M-5 -158 L-7 -126', 341, 3.2);
-  pen('M7 -158 L9 -126', 342, 3.2);
+  c.translate(0, -184);
+  c.rotate(Math.sin(ph + 0.7) * 0.03 * walk + Math.sin(G.windT * 1.3) * 0.014);
+  c.translate(0, 184);
+  const skirt = 'M-22 -184 C-26 -166 -33 -146 -40 -126 C-20 -119 20 -119 40 -127 C34 -147 28 -166 25 -184 C8 -188 -8 -188 -22 -184 Z';
+  body(skirt, 340);
+  hatch(skirt, COL.blue, 341, { slant: 0.18, gap: 9 });
+  ink('M-8 -184 C-11 -166 -15 -146 -17 -124', 342, { w: 2.0, al: 0.8 });
+  ink('M8 -185 C10 -166 13 -146 15 -123', 343, { w: 2.0, al: 0.8 });
   c.restore();
-  // a narrow cardigan, buttoned down the front
-  shape('M-17 -238 C-18 -212 -18 -186 -17 -158 L19 -158 C20 -186 20 -212 19 -238 C8 -243 -6 -243 -17 -238 Z', 350);
-  pen('M2 -240 L2 -160', 351, 3.2);
-  Pen.dot(6, -224, 2, COL.chalk);
-  Pen.dot(6, -206, 2, COL.chalk);
-  Pen.dot(6, -188, 2, COL.chalk);
-  // a book tucked under her arm
+  // back arm, half hidden
+  const armB = limb([[-20, -232], [-27, -208], [-18, -196], [10, -199]], [15, 14, 13, 12]);
+  body(armB, 345, { w: 3.4 });
+  hatch(armB, COL.gold, 346, { al: 0.7 });
+  // cardigan over a striped shirt
+  const torso = 'M-18 -238 C-28 -234 -30 -216 -28 -200 C-27 -192 -26 -186 -25 -180 C-8 -176 12 -176 27 -180 C28 -194 29 -214 28 -226 C27 -236 20 -240 12 -241 C2 -243 -10 -242 -18 -238 Z';
+  body(torso, 350);
+  hatch(torso, COL.gold, 351);
+  const shirt = 'M-4 -242 C-2 -220 -3 -198 -5 -180 L11 -180 C10 -198 10 -220 12 -242 Z';
+  body(shirt, 352, { w: 2.4 });
+  for (let q = 0; q < 5; q++) ink([-4, -230 + q * 11, 11, -231 + q * 11], 353 + q, { w: 2.0, col: COL.green });
+  ink('M-4 -242 C-10 -236 -12 -228 -9 -220', 359, { w: 2.4 }); // collar
+  // the books she's hugging
   c.save();
-  c.translate(14, -202);
-  c.rotate(-0.1);
-  shape('M-4 -22 L32 -22 L32 16 L-4 16 Z', 360);
-  pen('M28 -19 L28 13', 361, 2.6); // the pages
-  shape('M-2 16 L30 16 L30 28 L-2 28 Z', 362); // a second, thinner book
-  c.restore();
-  // a long loose arm hanging down, swinging a little, with a big four-fingered hand
-  const sw = Math.sin(ph + Math.PI) * 0.1 * walk;
-  c.save();
-  c.translate(2, -232);
-  c.rotate(-sw - 0.04);
-  shape(limb([[0, 0], [1, 40], [2, 72]], [11, 10, 10]), 370);
-  pen('M-4 66 L8 66', 371, 2.8); // cuff
-  shape('M-9 70 C-12 76 -12 84 -9 88 L13 88 C16 84 15 76 11 70 Z', 377); // palm
-  for (let f = 0; f < 4; f++) shape(limb([[-6 + f * 5.6, 84], [-8 + f * 6.4, 108 - Math.abs(f - 1.5) * 4]], [6, 5.4]), 372 + f, 3);
-  shape(limb([[12, 76], [18, 84], [19, 94]], [6, 5.6, 5.2]), 378, 3); // thumb
-  c.restore();
-
-  // a short neck, set forward
-  fill('M2 -262 L14 -262 L14 -236 L2 -236 Z');
-  pen('M3 -264 L2 -238', 375, 3.6);
-  pen('M14 -262 L14 -238', 376, 3.6);
-
-  // the head: big, flat at the back, full at the front, pushed out ahead of her body
-  c.translate(8, -258);
-  c.rotate(0.12 + Math.sin(ph - 0.6) * 0.03 * walk + Math.sin(G.t * 0.55) * 0.02 * (1 - walk) + G.look * 0.01);
-  c.translate(-8, 258 + Math.sin(ph * 2 - 0.9) * 1.5 * walk);
-  const hb = -Math.cos(ph * 2 - 1.3) * 2 * walk + Math.sin(G.windT * 1.7) * 0.8;
-  // face with a big round nose sticking out of the middle
-  shape('M18 -364 C48 -364 70 -344 70 -316 C70 -312 70 -309 71 -307 C84 -310 90 -298 84 -290 C80 -285 74 -287 71 -289 C66 -270 46 -256 22 -256 C-2 -256 -22 -272 -26 -298 C-30 -334 -10 -364 18 -364 Z', 380);
-  // bob: over the top and down the back to the jaw, the ends ragged
-  c.save();
-  c.translate(-hb * 0.3, hb * 0.4);
-  shape('M67 -340 C64 -358 44 -372 16 -372 C-14 -372 -36 -350 -36 -314 C-36 -298 -37 -286 -40 -272 L-31 -279 L-27 -268 L-19 -278 L-13 -267 L-7 -279 C-9 -296 -8 -320 2 -340 Z', 381);
-  pen('M-16 -366 C-26 -350 -28 -320 -26 -284', 382, 3);
-  pen('M8 -370 C4 -362 2 -352 2 -344', 383, 3);
-  pen('M30 -370 C30 -362 30 -352 30 -344', 384, 3);
-  c.restore();
-  // a big ear, in front of the hair
-  shape('M-4 -314 C-20 -324 -30 -300 -20 -288 C-14 -282 -6 -285 -3 -291', 385);
-  pen('M-12 -308 C-18 -304 -18 -296 -12 -294', 386, 2.8);
-  pen('M-14 -302 L-9 -302', 387, 2.6);
-  // glasses and dot eyes
-  pen('M26 -329 L46 -329 L46 -309 L26 -309 Z', 390, 3.4, { close: true });
-  pen('M50 -329 L67 -329 L67 -309 L50 -309 Z', 391, 3.4, { close: true });
-  pen('M46 -319 L50 -319', 392, 3);
-  pen('M26 -320 L-4 -310', 393, 3);
-  const blink = G.blink > 0 && !G.surprised, dx = G.look * 1.2;
-  [[36, -318], [58, -318]].forEach(([ex, ey], q) => {
-    if (blink) pen([ex - 5 + dx, ey + 1, ex + 5 + dx, ey + 1], 394 + q, 3.4);
-    else Pen.dot(ex + dx, ey + 1, G.surprised ? 4.6 : 3.8, COL.chalk);
+  c.translate(22, -216);
+  c.rotate(-0.16);
+  [
+    ['M-28 4 C-10 2 12 3 28 5 L28 19 C12 17 -10 17 -27 19 Z', COL.green],
+    ['M-24 -14 C-8 -16 14 -15 30 -13 L30 4 C14 2 -8 2 -24 4 Z', COL.dad],
+    ['M-19 -29 C-4 -31 10 -30 24 -28 L24 -14 C10 -15 -4 -15 -19 -14 Z', COL.chalk]
+  ].forEach(([d, col], q) => {
+    body(d, 360 + q * 3, { w: 3.1 });
+    hatch(d, col, 361 + q * 3, { gap: 6.5, w: 1.9, slant: 0.6 });
   });
+  c.restore();
+  // front arm wraps round them; a hand with fingers
+  const armF = limb([[20, -234], [28, -214], [25, -199], [48, -211]], [16, 15, 14, 12]);
+  body(armF, 370, { w: 3.7 });
+  hatch(armF, COL.gold, 371);
+  body('M46 -222 C53 -228 62 -223 60 -214 C58 -207 50 -205 45 -210 Z', 372, { w: 3.1 });
+  ink('M51 -221 C55 -219 56 -215 54 -211', 373, { w: 1.8 });
+  // neck
+  body('M-1 -258 C-1 -250 -2 -246 -3 -238 L10 -238 C9 -246 9 -252 10 -258 Z', 375, { w: 3.1 });
+  // her head follows a moment after her body, and tips as she looks about
+  c.translate(4, -250);
+  c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
+  c.translate(-4, 250 + Math.sin(ph * 2 - 0.9) * 1.6 * walk);
+  const hb = -Math.cos(ph * 2 - 1.3) * 2.4 * walk + Math.sin(G.windT * 1.7) * 0.9; // hair bounces, and lifts in the breeze
+  // hair behind the face: a bob that curls under
+  const hairB = 'M-34 -256 C-46 -296 -40 -342 2 -348 C38 -352 50 -326 42 -296 L26 -296 L-14 -262 C-18 -254 -26 -250 -34 -256 Z';
+  c.save();
+  c.translate(-hb * 0.5, hb);
+  body(hairB, 380);
+  hatch(hairB, COL.toby, 381, { slant: -0.35, al: 0.85 });
+  c.restore();
+  // face in three-quarter view: brow, nose, lips, chin
+  body('M-22 -300 C-24 -276 -16 -258 0 -252 C12 -248 24 -254 30 -266 C33 -273 33 -280 34 -284 C40 -286 41 -292 35 -295 C35 -310 30 -322 18 -328 C2 -334 -18 -326 -22 -300 Z', 383);
+  ink('M-15 -294 C-22 -296 -24 -284 -17 -281', 384, { w: 2.4 }); // ear
+  // a lock in front of the ear, and a soft fringe
+  const lock = 'M-24 -308 C-30 -290 -30 -272 -20 -258 C-15 -264 -15 -282 -13 -300 Z';
+  body(lock, 385, { w: 3.1 });
+  hatch(lock, COL.toby, 386, { slant: -0.3, al: 0.85 });
+  const fringe = 'M-24 -300 C-28 -330 -6 -344 14 -342 C34 -340 42 -326 38 -304 C33 -311 27 -310 23 -305 C18 -313 9 -314 3 -307 C-3 -314 -13 -310 -16 -302 C-18 -298 -22 -297 -24 -300 Z';
+  body(fringe, 387, { w: 3.7 });
+  hatch(fringe, COL.toby, 388, { slant: -0.5, al: 0.85 });
+  ink('M-6 -334 C6 -339 18 -338 28 -331', 389, { w: 1.8, al: 0.7 });
+  // eyes
+  const blink = G.blink > 0 && !G.surprised;
+  [
+    [2, -288, 7],
+    [25, -288, 6]
+  ].forEach(([ex, ey, er], q) => {
+    if (blink) return ink([ex - 6, ey + 1, ex + 6, ey + 1], 390 + q, { w: 2.4 });
+    Pen.dot(ex, ey, G.surprised ? er + 1 : er, COL.chalk);
+    c.fillStyle = COL.dark;
+    c.beginPath();
+    c.arc(ex + 2 + G.look, ey + (G.surprised ? 0 : 1), 2.8, 0, TAU);
+    c.fill();
+    if (!G.surprised) {
+      c.fillStyle = COL.paper;
+      c.fillRect(ex - 9, ey - 9, 18, 7.5); // heavy, unimpressed lids
+      ink([ex - 7, ey - 1.5, ex, ey - 2.6, ex + 7, ey - 1.5], 392 + q, { w: 2.0 });
+    }
+  });
+  // squarish glasses
+  ink('M-10 -298 C-10 -301 13 -302 14 -298 C15 -292 15 -284 13 -280 C8 -278 -5 -278 -9 -280 C-11 -286 -11 -292 -10 -298 Z', 395, { w: 2.6 });
+  ink('M17 -298 C18 -301 33 -301 34 -298 C36 -292 35 -284 33 -280 C29 -278 21 -278 18 -280 C16 -286 16 -292 17 -298 Z', 396, { w: 2.6 });
+  ink('M-10 -293 L-18 -290', 397, { w: 2.0 });
   // brows and mouth
   if (G.surprised) {
-    pen('M28 -339 Q36 -344 44 -339', 400, 3.4);
-    pen('M51 -339 Q58 -344 65 -339', 401, 3.4);
-    pen('M37 -277 C37 -284 46 -284 46 -277 C46 -270 37 -270 37 -277 Z', 402, 3.6);
+    ink('M-7 -309 Q2 -315 10 -310', 398, { w: 2.2 });
+    ink('M19 -309 Q26 -314 32 -309', 399, { w: 2.2 });
+    ink('M16 -265 C16 -271 23 -271 23 -265 C23 -260 16 -260 16 -265 Z', 400, { w: 2.0 });
   } else {
-    pen('M29 -335 L43 -335', 400, 3.4);
-    pen('M51 -336 Q58 -341 65 -337', 401, 3.4); // one brow up: she has opinions
-    pen('M30 -273 C36 -277 45 -277 52 -273', 402, 3.8); // a flat, unimpressed mouth
+    ink('M-7 -305 Q2 -307 10 -305', 398, { w: 2.2 });
+    ink('M19 -305 Q26 -306.5 32 -305', 399, { w: 2.2 });
+    ink('M13 -265 C17 -263 22 -263 26 -266', 400, { w: 2.3 });
+    ink('M16 -259 Q20 -258 23 -260', 401, { w: 1.5, al: 0.6 });
   }
   Pen.k = k0;
   c.restore();
@@ -442,16 +456,16 @@ function draw() {
   // low sun, far off
   world(0.12);
   const sunX = W / K * 0.72 + left * 0.12 + 40;
-  Pen.glow(sunX, -330, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
+  Pen.glow(sunX, -150, 150, 150, 0.15 + 0.025 * Math.sin(G.t * 0.6), COL.warm);
   // two birds, a long way off
   for (let b = 0; b < 2; b++) {
     const bx = sunX - 190 + ((G.t * (7 + b * 3) + b * 150) % 420),
-      by = -395 + b * 26 + Math.sin(G.t * 0.7 + b) * 5,
+      by = -215 + b * 26 + Math.sin(G.t * 0.7 + b) * 5,
       fl = Math.sin(G.t * 7 + b * 2) * 4;
     pencil([bx - 7, by - fl, bx, by, bx + 7, by - fl], 45 + b, { w: 1.2, al: 0.8 });
   }
-  pencil(Pen.oval(sunX, -330, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
-  Pen.hatch(Pen.oval(sunX, -330, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
+  pencil(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), 41, { close: true, w: 1.6 });
+  Pen.hatch(Pen.oval(sunX, -150, 34, 34, 18, 4, 0.04), { gap: 6, slant: 0.5, w: 1, col: COL.gold, seed: 42, al: 0.45 });
   // far rooftops and trees, faint
   world(0.45);
   Pen.fade = 0.4;
@@ -461,8 +475,8 @@ function draw() {
       w = 60 + r() * 30,
       h = 30 + r() * 18;
     if (!vis(x, 100, 0.45)) continue;
-    if (i % 3 === 2) pencil(Pen.oval(x, HB - 26, 26, 24, 12, 60 + i, 0.2), 4000 + i, { close: true });
-    else pencil([x - w / 2, HB, x - w / 2, HB - h, x, HB - h - 22, x + w / 2, HB - h, x + w / 2, HB], 4000 + i);
+    if (i % 3 === 2) pencil(Pen.oval(x, YH - 26, 26, 24, 12, 60 + i, 0.2), 4000 + i, { close: true });
+    else pencil([x - w / 2, YH, x - w / 2, YH - h, x, YH - h - 22, x + w / 2, YH - h, x + w / 2, YH], 4000 + i);
   }
   Pen.fade = 1;
 
@@ -481,14 +495,14 @@ function draw() {
       }
     }
     if (!vis(x, 30)) return;
-    pencil([x - 3, HB + 2, x - 2, -262], 5000 + i * 3, { w: 1.6 });
-    pencil([x + 3, HB + 2, x + 2, -262], 5001 + i * 3, { w: 1.6 });
+    pencil([x - 3, YH + 12, x - 2, -262], 5000 + i * 3, { w: 1.6 });
+    pencil([x + 3, YH + 12, x + 2, -262], 5001 + i * 3, { w: 1.6 });
     pencil([x - 20, -252, x + 20, -253], 5002 + i * 3, { w: 2 });
   });
-  HOUSES.forEach((h, i) => vis(h.x, 220) && drawHouse(h, i));
-  pencil([left - 20, HB, left + W / K + 20, HB + 0.5], 6000, { w: 1.2, al: 0.8, still: true });
+  HOUSES.forEach((h, i) => vis(h.x, 160) && drawHouse(h, i));
   TREES.forEach((x, i) => vis(x, 70) && drawTree(x, i));
   // lawn line, grass
+  pencil([left - 20, YH, left + W / K + 20, YH + 0.5], 6000, { w: 1.2, al: 0.8, still: true });
   for (const [tx, ty, n, sd] of TUFTS) {
     if (!vis(tx, 6)) continue;
     const dead = Math.abs(tx - X13) < 150;
@@ -779,7 +793,7 @@ async function story() {
   await arrive;
   G.camTo = CAM13;
   await say("And then there's number 13.");
-  await note({ kind: 'circle', x: X13, y: (HB + YS) / 2, rx: 150, ry: 30 });
+  await note({ kind: 'circle', x: X13, y: YH + 22, rx: 140, ry: 16 });
   await say("Nobody has lived here since before I was born. The grass isn't dead. It just… never grows.");
   G.notes = [];
   // the strange thing: the breeze drops first
