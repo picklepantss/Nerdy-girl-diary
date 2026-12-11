@@ -305,7 +305,7 @@ const Pen = {
   dot(x, y, r, col, al) {
     const c = this.c;
     c.globalAlpha = (al == null ? 1 : al) * this.fade;
-    c.fillStyle = this.pat(col || COL.chalk, 'chalk');
+    c.fillStyle = this.pen ? col || COL.chalk : this.pat(col || COL.chalk, 'chalk');
     c.beginPath();
     c.ellipse(x, y, r, r * 0.92, 0, 0, TAU);
     c.fill();
