@@ -12,7 +12,7 @@ const YH = -52, // where houses meet the lawn
   YS = -10, // top edge of the sidewalk
   YC = 16; // curb
 const X13 = 1720,
-  STOP = X13 - 125,
+  STOP = X13 - 118,
   CAM13 = X13 - 15;
 const HOUSES = [
   { x: 250, w: 256, st: 2, roof: 'gable', lit: [0, 3] },
@@ -28,7 +28,7 @@ const HOT = {
   mailbox: [X13 - 85, -66, 26],
   window: [X13 - 64, YH - 126, 32],
   door: [X13 + 14, YH - 36, 36],
-  gnome: [X13 + 66, -30, 24]
+  gnome: [X13 + 60, -30, 24]
 };
 const TUFTS = [];
 {
@@ -370,20 +370,20 @@ function drawGnome(x) {
   const y = -22,
     f = G.gnomeFlip ? -1 : 1;
   const coat = [x - 9, y, x - 8, y - 16, x + 8, y - 16, x + 9, y];
-  Pen.shape(coat, { fill: '#6f91a6', w: 1.6, seed: 501 });
+  Pen.shape(coat, { fill: COL.paper, w: 1.4, seed: 501 });
   // a pale face with two beady eyes, a nose, and a beard
-  Pen.shape(Pen.oval(x, y - 22, 6.5, 6, 12, 3), { fill: '#d9a77a', w: 1.5, seed: 503 });
+  Pen.shape(Pen.oval(x, y - 22, 6.5, 6, 12, 3), { fill: COL.paper, w: 1.5, seed: 503 });
   Pen.shape([x - 6, y - 20, x + 6, y - 20, x + 1 * f, y - 8], { fill: COL.chalk, w: 1.2, seed: 507 });
   const hat = [x - 8, y - 25, x + 1 - f * 2, y - 46, x + 8, y - 25];
-  Pen.shape(hat, { fill: '#c9564a', w: 1.6, seed: 504 });
+  Pen.shape(hat, { fill: COL.dark, w: 1.4, seed: 504 });
   const ex = G.gnomeFlip ? -2.2 : 2.2;
-  ctx.fillStyle = COL.dark;
+  ctx.fillStyle = COL.chalk;
   [-2.2, 2.2].forEach(d => {
     ctx.beginPath();
     ctx.arc(x + d + ex * 0.6, y - 23, 1.1, 0, TAU);
     ctx.fill();
   });
-  Pen.dot(x + ex * 1.2, y - 21, 1.5, COL.dad, 0.9);
+  Pen.dot(x + ex * 1.2, y - 21, 1.4, COL.chalk, 0.9);
 }
 
 // ---------- Mavis ----------
@@ -435,260 +435,153 @@ function limb(js, ws) {
   return Lf.concat(Rt);
 }
 const MS = 0.43; // her scale on the street
-// her colours: muted fills under loose dark sketch lines, with one clay-orange accent
-const MC = {
-  line: '#26170e', // the ink
-  skin: '#ecd0ae', skinS: '#cfab86',
-  lip: '#c98d79',
-  hair: '#2e2019', hairS: '#1b120d', hairL: '#6b5240',
-  knit: '#d3c5ab', knitS: '#ab9c82',
-  skirt: '#545d66', skirtS: '#3c434b',
-  sock: '#efe6d2',
-  shoe: '#d2734f', shoeS: '#a5512f',
-  bookA: '#8fa27a', bookB: '#d2734f', bookC: '#efe6d2'
-};
-// chalky tooth laid over her flat colours, so she sits in the drawing instead of on top of it
-let GRAIN = null;
-function grainPat() {
-  if (!GRAIN) {
-    const t = document.createElement('canvas');
-    t.width = t.height = 128;
-    const x = t.getContext('2d'),
-      im = x.createImageData(128, 128),
-      r = mulberry(17);
-    for (let i = 0; i < 128 * 128; i++) {
-      const v = r(),
-        l = v < 0.55 ? 255 : 30;
-      im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = l;
-      im.data[i * 4 + 3] = Math.pow(Math.abs(v - 0.55) * 2, 1.4) * 120;
-    }
-    x.putImageData(im, 0, 0);
-    GRAIN = ctx.createPattern(t, 'repeat');
-  }
-  const s = 1.3 / Pen.k;
-  GRAIN.setTransform(new DOMMatrix([s, 0, 0, s, 0, 0]));
-  return GRAIN;
-}
-// a sketched contour: two quick loose strokes round a shape, each starting somewhere
-// different and running past where it began, so the ends overshoot like a real sketch.
-// the strokes are re-drawn a few times a second (the boil), so she always looks alive
-function sketch(q, seed, o) {
-  o = o || {};
-  const n = q.length / 2,
-    w = o.w || 2.2,
-    r = mulberry(seed * 7 + 3);
-  for (let pass = 0; pass < (o.once ? 1 : 2); pass++) {
-    const st = Math.floor(r() * n),
-      len = Math.floor(n * (1.04 + r() * 0.08)),
-      pts = [];
-    for (let i = 0; i <= len; i++) {
-      const k = ((st + i) % n) * 2;
-      pts.push(q[k], q[k + 1]);
-    }
-    Pen.line(pts, { w: pass ? w * 0.55 : w, j: pass ? 2.2 : 1.3, seed: seed + pass * 97, ink: 1, col: o.col || MC.line, al: pass ? 0.55 : o.al == null ? 1 : o.al });
-  }
-}
+// ---------- Mavis, as a diary doodle ----------
+// simple cream pen lines on the brown page, filled with the page colour so lines behind her are hidden.
+// one solid thing: her big dark bob. every line wobbles and re-draws a few times a second, like a sketch.
+const ML = COL.chalk;
 function drawMavis(x) {
   const c = ctx,
     walk = G.gait,
     ph = G.phase,
-    bob = 122 * (1 - Math.cos(0.3 * Math.sin(ph))) * 0.85 * walk + Math.sin(G.t * 1.5) * 1.3 * (1 - walk); // hips dip as both feet touch, rise over the planted foot; or breathing when she stands
+    bob = 122 * (1 - Math.cos(0.3 * Math.sin(ph))) * 0.7 * walk + Math.sin(G.t * 1.5) * 1.2 * (1 - walk);
   const pts = d => (typeof d === 'string' ? P(d) : d);
-  const tex = q => {
-    c.globalAlpha = 0.22;
-    c.fillStyle = grainPat();
-    Pen.path(c, q);
-    c.fill();
-    c.globalAlpha = 1;
-  };
-  // a line inside her: one loose stroke, sometimes with a fainter second one beside it
-  const ink = (d, seed, o) => {
-    o = Object.assign({ w: 1.9, j: 1.1, seed, ink: 1, col: MC.line }, o);
+  // a pen line: one firm stroke, and a faint quick second stroke beside it
+  const L = (d, seed, o) => {
+    o = Object.assign({ w: 2.7, j: 1, seed, ink: 1, col: ML }, o);
     Pen.line(pts(d), o);
-    if (o.twice) Pen.line(pts(d), Object.assign({}, o, { w: o.w * 0.5, j: 2.2, seed: seed + 51, al: 0.5 }));
+    if (!o.once) Pen.line(pts(d), Object.assign({}, o, { w: o.w * 0.4, j: 2.4, seed: seed + 57, al: 0.4 * (o.al == null ? 1 : o.al) }));
   };
-  const body = (d, seed, fill, o) => {
+  // a shape: filled with the page, outlined in pen
+  const S = (d, seed, o) => {
     const q = pts(d);
-    Pen.fill(q, fill);
-    tex(q);
-    sketch(q, seed, o);
+    Pen.fill(q, (o && o.fill) || COL.paper);
+    L(q, seed, Object.assign({ close: true }, o));
   };
-  const flat = (d, col, al) => Pen.fill(pts(d), col, al);
-  // loose shading: a few hatched strokes, like a quick pencil shadow
-  const shade = (d, seed, o) => Pen.hatch(pts(d), Object.assign({ al: 0.32, gap: 7, w: 1.2, col: MC.line, seed, ink: 1, slant: 0.6 }, o));
+  const dot = (px, py, r, col) => {
+    c.fillStyle = col || ML;
+    c.beginPath();
+    c.arc(px, py, r, 0, TAU);
+    c.fill();
+  };
   c.save();
   c.translate(x, 4);
   c.scale(MS, MS);
   const k0 = Pen.k;
   Pen.k = k0 * MS;
-  c.globalAlpha = 0.22;
+  c.globalAlpha = 0.2;
   c.fillStyle = COL.dark;
   c.beginPath();
-  c.ellipse(-46, 8, 104, 9, 0, 0, TAU); // the low sun throws her shadow long behind her
+  c.ellipse(-30, 6, 80, 8, 0, 0, TAU);
   c.fill();
   c.globalAlpha = 1;
 
-  // legs that bend at the knee
+  // stick legs and oval shoes
   for (let i = 0; i < 2; i++) {
     const s = 300 + i * 20,
       p = ph + i * Math.PI,
-      a1 = Math.sin(p) * 0.3 * walk, // thigh swing
-      bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.62 + 0.05) * walk, // knee folds only while the foot swings through; the planted leg stays nearly straight
-      hx = (i ? 1 : -1) * (2 + 6 * (1 - walk)), // hips together mid-stride so the legs open in a V; apart when she stands
-      hy = -134 + bob,
-      kx = hx + Math.sin(a1) * 62,
-      ky = hy + Math.cos(a1) * 62,
+      a1 = Math.sin(p) * 0.3 * walk,
+      bend = (Math.pow(Math.max(0, Math.cos(p - 0.35)), 1.6) * 0.45 + 0.03) * walk,
+      hx = (i ? 1 : -1) * (3 + 5 * (1 - walk)) + 10,
+      hy = -128 + bob,
+      kx = hx + Math.sin(a1) * 61,
+      ky = hy + Math.cos(a1) * 61,
       a2 = a1 - bend,
-      fx = kx + Math.sin(a2) * 60,
-      fy = ky + Math.cos(a2) * 60;
-    const ux = (kx - fx) / 60, uy = (ky - fy) / 60;
-    body(limb([[hx, hy], [kx, ky], [fx + ux * 10, fy + uy * 10], [fx, fy]], [20, 15, 10, 10]), s, i ? MC.skin : MC.skinS);
-    ink([kx - 4, ky - 1, kx + 3, ky + 1.5], s + 1, { w: 1.3, al: 0.6 });
-    // slouchy sock
-    const sock = limb([[fx + ux * 24, fy + uy * 24], [fx + ux * 14, fy + uy * 14], [fx + ux * 3, fy + uy * 3]], [14, 16, 13]);
-    body(sock, s + 2, MC.sock, { w: 1.7 });
-    ink([fx + ux * 15 - 6, fy + uy * 15, fx + ux * 13 + 6, fy + uy * 13 + 1], s + 4, { w: 1.1, al: 0.6 });
-    // sneaker
+      fx = kx + Math.sin(a2) * 58,
+      fy = ky + Math.cos(a2) * 58;
+    S(limb([[hx, hy], [kx, ky], [fx, fy]], [10, 9, 9]), s);
+    L([fx - 5, fy - 10, fx + 5, fy - 10], s + 1, { w: 2.2, once: true }); // sock top
     c.save();
     c.translate(fx, fy);
-    c.rotate(-a2 * 0.7);
-    const shoe = P('M-12 -6 C-16 2 -15 12 -9 13 C6 15 24 14 33 12 C38 8 34 0 25 -2 C17 -4 11 -8 9 -13 Z');
-    body(shoe, s + 5, i ? MC.shoe : MC.shoeS);
-    flat('M-14 8 C2 11 22 11 35 9 L34 13 C22 15 4 15 -12 13 Z', COL.chalk);
-    ink('M-14 8 C2 11 22 11 35 9', s + 7, { w: 1.4 });
-    ink('M10 -6 L16 -3 M12 -9 L18 -6', s + 8, { w: 1.1, al: 0.7 });
+    c.rotate(-a2 * 0.6);
+    S(Pen.oval(8, -2, 15, 7.5, 16, s + 3, 0.05), s + 2);
     c.restore();
   }
 
   c.translate(0, bob);
-  // she leans into the walk a little and sways with each step
-  c.translate(0, -134);
-  c.rotate(0.018 * walk + Math.sin(ph) * 0.01 * walk + Math.sin(G.t * 0.9) * 0.006);
-  c.translate(0, 134);
-  // skirt with pleats, swinging a beat behind her legs
+  c.translate(10, -128);
+  c.rotate(Math.sin(ph) * 0.012 * walk + Math.sin(G.t * 0.9) * 0.006);
+  c.translate(-10, 128);
+  // back arm, hanging behind her
+  const swing = Math.sin(ph + Math.PI) * 0.18 * walk;
   c.save();
-  c.translate(0, -184);
-  c.rotate(Math.sin(ph + 0.7) * 0.03 * walk + Math.sin(G.windT * 1.3) * 0.014);
-  c.translate(0, 184);
-  const skirt = 'M-22 -184 C-26 -166 -33 -146 -40 -126 C-20 -119 20 -119 40 -127 C34 -147 28 -166 25 -184 C8 -188 -8 -188 -22 -184 Z';
-  body(skirt, 340, MC.skirt);
-  flat('M-22 -184 C-26 -166 -33 -146 -40 -126 C-32 -123 -26 -122 -18 -121 C-14 -146 -11 -166 -8 -185 Z', MC.skirtS);
-  ink('M-8 -184 C-11 -166 -15 -146 -17 -124', 342, { w: 1.4, col: COL.chalk, al: 0.45 });
-  ink('M8 -185 C10 -166 13 -146 15 -123', 343, { w: 1.4, col: COL.chalk, al: 0.45 });
+  c.translate(-2, -244);
+  c.rotate(swing);
+  S(limb([[0, 0], [-3, 30], [-2, 52]], [9, 8, 8]), 330);
+  S(Pen.oval(-2, 58, 7, 8, 12, 5, 0.1), 331);
   c.restore();
-  // back sleeve, just showing behind her
-  const armB = limb([[-20, -232], [-27, -208], [-24, -192]], [15, 14, 13]);
-  body(armB, 345, MC.knitS);
-  // a plain, slightly baggy knit jumper
-  const torso = 'M-18 -238 C-28 -234 -31 -216 -29 -200 C-28 -192 -28 -186 -27 -180 C-8 -176 12 -176 28 -180 C29 -194 30 -214 29 -226 C28 -236 21 -240 13 -241 C3 -243 -10 -242 -18 -238 Z';
-  body(torso, 350, MC.knit);
-  shade('M-29 -200 C-31 -216 -28 -234 -18 -238 C-16 -220 -16 -200 -14 -178 L-27 -180 Z', 351, { slant: 0.4 });
-  // ribbed hem and a round neck
-  ink('M-27 -187 C-8 -184 12 -184 28 -187', 352, { w: 1.3, al: 0.7 });
-  for (let q = 0; q < 9; q++) ink([-24 + q * 6, -186, -24.5 + q * 6, -180.5], 353 + q, { w: 1, al: 0.55 });
-  flat('M-5 -241 C-2 -235 9 -235 13 -241 C8 -243 -1 -243 -5 -241 Z', MC.skinS);
-  ink('M-6 -241 C-2 -234 9 -234 14 -241', 362, { w: 1.6, twice: true });
-  // a few knit stitches, here and there
-  [[-18, -222], [-10, -206], [16, -196], [-20, -196]].forEach(([kx, ky], q) => ink([kx - 2, ky - 2, kx, ky + 1, kx + 2, ky - 2], 363 + q, { w: 1, al: 0.45 }));
-  // books held flat against her chest
+  // pleated skirt
   c.save();
-  c.translate(20, -214);
-  c.rotate(-0.12);
-  [
-    ['M-26 2 C-8 0 12 1 30 3 L30 20 C12 18 -8 18 -25 20 Z', MC.bookA],
-    ['M-22 -18 C-6 -20 14 -19 28 -17 L28 2 C12 0 -6 0 -22 2 Z', MC.bookB]
-  ].forEach(([d, col], q) => {
-    body(d, 370 + q * 3, col);
-    ink(q ? 'M-22 -6 C-6 -8 14 -7 28 -5' : 'M-26 14 C-8 12 12 13 30 15', 371 + q * 3, { w: 1.2, col: COL.chalk, al: 0.8 }); // page edges
-  });
+  c.translate(12, -186);
+  c.rotate(Math.sin(ph + 0.7) * 0.025 * walk + Math.sin(G.windT * 1.3) * 0.012);
+  c.translate(-12, 186);
+  S('M-8 -186 L32 -186 L42 -128 L-18 -128 Z', 340);
+  [-3, 7, 17, 27].forEach((px, q) => L([px + 1, -184, px - 3 + q * 2.5, -130], 341 + q, { w: 2, al: 0.8, once: true }));
   c.restore();
-  // one arm across the books, hand resting on top
-  const armF = limb([[20, -234], [27, -213], [32, -200], [50, -206]], [17, 16, 15, 13]);
-  body(armF, 380, MC.knit);
-  shade('M20 -234 C26 -220 29 -210 33 -200 L40 -203 C34 -214 30 -224 28 -232 Z', 381, { slant: -0.5 });
-  ink([45, -213, 47, -199], 382, { w: 1.4 });
-  ink([42, -212, 44, -200], 383, { w: 0.9, al: 0.5 });
-  const hand = 'M44 -214 C45 -222 54 -226 60 -221 C65 -216 64 -207 58 -203 C52 -199 45 -203 44 -214 Z';
-  body(hand, 384, MC.skin, { w: 1.8 });
-  ink('M50 -219 C55 -220 59 -217 59 -213', 385, { w: 1.1 });
-  ink('M49 -212 C53 -213 57 -210 57 -206', 386, { w: 1.1 });
+  // a plain knit jumper
+  S('M-6 -250 C4 -253 22 -253 32 -250 C34 -230 34 -205 33 -186 L-7 -186 C-8 -205 -8 -230 -6 -250 Z', 350);
+  L('M-7 -194 L33 -194', 351, { w: 2, once: true });
+  for (let q = 0; q < 7; q++) L([-3 + q * 6, -193, -3.5 + q * 6, -187.5], 352 + q, { w: 1.6, al: 0.75, once: true });
+  L('M5 -251 C8 -246 14 -246 18 -251', 360, { w: 2.2 }); // round neck
+  // her books, held against her chest
+  c.save();
+  c.translate(24, -214);
+  c.rotate(-0.1);
+  S(rect(-16, 2, 40, 13), 361);
+  S(rect(-13, -12, 36, 14), 362);
+  L([-10, -5, 20, -5], 363, { w: 1.6, al: 0.7, once: true });
+  c.restore();
+  // front arm round the books and one big hand
+  S(limb([[28, -245], [36, -216], [48, -222]], [10, 9, 9]), 370);
+  S('M42 -230 C49 -236 60 -233 61 -224 C62 -216 55 -211 47 -213 C43 -215 41 -223 42 -230 Z', 371);
+  L('M51 -232 C55 -230 57 -227 57 -223', 372, { w: 1.8, once: true });
+  L('M47 -233 C52 -229 54 -225 53 -220', 373, { w: 1.8, once: true });
   // neck
-  body('M-3 -258 C-3 -250 -4 -244 -5 -238 L13 -238 C12 -244 12 -250 12 -258 Z', 387, MC.skinS, { w: 1.6 });
+  S('M8 -264 L8 -250 L18 -250 L18 -264 Z', 375);
 
-  // her head follows a moment after her body, and tips as she looks about
-  c.translate(12, -252);
-  c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
-  c.translate(-12, 258 + Math.sin(ph * 2 - 0.9) * 1.6 * walk); // head sits a little low and forward: a reader's slouch
-  const hb = -Math.cos(ph * 2 - 1.3) * 2.4 * walk + Math.sin(G.windT * 1.7) * 0.9; // hair bounces, and lifts in the breeze
-  // her face in side profile, looking the way she walks: forehead, a long straight nose, full lips, a soft chin
-  const face = 'M2 -337 C16 -339 27 -329 29 -313 C30 -307 31 -303 31 -299 C34 -293 38 -289 40.5 -284.5 C41.5 -282 38.5 -280.5 34.5 -280.5 C35.2 -278 35.6 -275.5 34.8 -273.4 C34 -271.6 33.4 -270.2 33.6 -268.6 C34.4 -266.8 34 -264.4 31.8 -263 C30.6 -261.4 31 -258.8 32 -255.5 C31 -250 24 -248 14 -248 C6 -250 1 -256 -2 -264 L-8 -300 C-8 -320 -6 -335 2 -337 Z';
-  body(face, 420, MC.skin, { w: 2 });
-  shade('M14 -248 C24 -248 31 -250 32 -255.5 C28 -252 20 -251.5 14 -252 Z', 421);
-  Pen.glow(21, -278, 6, 4, 0.22, '210,110,80');
-  // the eye, seen from the side: a heavy lid over a sleepy almond
-  const blink = G.blink > 0 && !G.surprised;
-  if (blink) ink('M15 -293 C18 -291.5 22 -291.5 25 -293', 440, { w: 1.8 });
-  else {
-    const open = G.surprised ? 1 : 0.5,
-      lid = -292 - 6 * open;
-    const eye = [15, -292.6, 19, lid + 0.8, 23.5, lid + 0.3, 26.4, lid + 1.2, 26.1, -291.2, 22, -290.1, 18, -290.7];
-    Pen.fill(eye, '#f6efe4');
-    c.save();
-    Pen.path(c, eye);
-    c.clip();
-    c.fillStyle = '#4a3020';
-    c.beginPath();
-    c.arc(24.4 + G.look * 0.3, -292.6, 3.1, 0, TAU);
-    c.fill();
-    c.fillStyle = MC.line;
-    c.beginPath();
-    c.arc(25 + G.look * 0.3, -292.6, 1.5, 0, TAU);
-    c.fill();
-    c.restore();
-    ink([14.5, -292.8, 19, lid - 0.2, 23.5, lid - 0.6, 27.2, lid + 0.9], 442, { w: 2.2 }); // the heavy lid
-    ink([17, -290.4, 21.5, -290, 25, -291.6], 443, { w: 0.9, al: 0.55 });
-    if (!G.surprised) ink([16, lid - 3.6, 20, lid - 4.6, 24.5, lid - 3.6], 444, { w: 0.9, al: 0.45 });
-  }
-  // brow
-  ink(G.surprised ? 'M15 -306 Q21 -310 27.5 -307' : 'M15 -303.5 Q21 -305.5 27.5 -304.5', 463, { w: 1.7, col: MC.hairS });
-  // round wire glasses, edge-on: a narrow ring in front of the eye, the arm running back into her hair
-  sketch(Pen.oval(28.6, -294.5, 3, 9.6, 18, 7, 0.03), 450, { w: 1.2 });
-  ink('M28.5 -299.5 C24 -299 14 -298 2 -296', 461, { w: 1.2 });
-  ink('M29.5 -298 L30 -294', 462, { w: 1, col: '#f6efe4', al: 0.7 }); // a glint
-  // the nostril
-  ink('M33.5 -282.5 C32 -281 32.5 -279.5 35 -279.5', 465, { w: 1.3, al: 0.8 });
-  // lips (a little open when she's startled)
-  if (G.surprised) {
-    flat('M33 -272.5 C35.5 -273 36.5 -272 35.5 -270 C34 -269 33.5 -267 35 -265.5 C34 -263.5 31.5 -263.5 31 -265 C30 -268 30.5 -271 33 -272.5 Z', '#7a4434');
-    ink('M34.5 -270.5 C33 -269.5 33 -267 34.5 -266', 470, { w: 1.3 });
-  } else {
-    flat('M32.8 -273 C34.4 -273.4 35 -272.4 34.6 -270.8 L33.4 -268.8 C34.5 -267.4 34.2 -265 32 -264 C30.6 -265.6 30.6 -270.6 32.8 -273 Z', MC.lip);
-    ink('M31 -268.8 C32.2 -268.6 33.2 -268.7 34.2 -269', 470, { w: 1.5 }); // where the lips meet
-  }
-  // the bob from the side: parted in the middle and swept back off her forehead, over the ear,
-  // falling to a soft flare at her jaw
-  const hairS = 'M20 -339 C14 -362 -4 -369 -22 -363 C-42 -355 -52 -333 -54 -307 C-56 -289 -56 -273 -50 -263 C-44 -255 -30 -252 -18 -254 C-6 -256 6 -255 13 -259 C10 -267 4 -273 2 -284 C0 -296 2 -311 6 -322 C10 -330 15 -335 20 -339 Z';
+  // the head: a big round doodle head, turned to the right
+  c.translate(14, -262);
+  c.rotate(Math.sin(ph - 0.6) * 0.03 * walk + Math.sin(G.t * 0.55) * 0.02 * (1 - walk) + G.look * 0.006);
+  c.translate(-14, 262 + Math.sin(ph * 2 - 0.9) * 1.5 * walk);
+  const hb = -Math.cos(ph * 2 - 1.3) * 2 * walk + Math.sin(G.windT * 1.7) * 0.8;
+  const head = Pen.oval(14, -306, 44, 45, 28, 11, 0.02);
+  S(head, 380);
+  // the nose: a loop sticking out of the front of her face
+  S('M53 -298 C64 -301 69 -293 66 -286 C63 -280 56 -280 52 -284 C50 -288 50 -294 53 -298 Z', 381);
+  Pen.fill(P('M48 -297 C52 -298 54 -296 54 -292 C54 -288 52 -285 48 -285 Z'), COL.paper); // join it to the face
+  // big dark bob, parted in the middle, flaring out at her jaw; one short lock on the far side
   c.save();
-  c.translate(-hb * 0.4, hb * 0.6);
-  const hq = pts(hairS);
-  Pen.fill(hq, MC.hair);
-  tex(hq);
-  sketch(hq, 390, { w: 2.3 });
-  // frizz on the outside edge (not where the hair meets her face)
-  for (let i = 1; i < hq.length / 2 - 1; i += 2) {
-    const hx = hq[i * 2], hy = hq[i * 2 + 1];
-    if (hy > -256 || (hx > -2 && hy > -345)) continue;
-    const a = Math.atan2(hy + 305, hx + 12) + Math.sin(i * 2.3 + Pen.boil * 0.7) * 0.4,
-      L = 2.5 + ((i * 37) % 5) * 0.7,
-      cv = (i % 2 ? 1 : -1) * 1.6;
-    ink([hx, hy, hx + Math.cos(a) * L * 0.5 - Math.sin(a) * cv, hy + Math.sin(a) * L * 0.5 + Math.cos(a) * cv, hx + Math.cos(a) * L, hy + Math.sin(a) * L], 400 + i, { w: 0.9, al: 0.55 });
-  }
-  // strands sweeping back from her forehead and down
-  [
-    'M16 -344 C4 -354 -16 -350 -32 -326', 'M14 -336 C0 -342 -20 -330 -38 -302', 'M10 -326 C-4 -326 -22 -312 -40 -280',
-    'M6 -312 C-6 -306 -18 -290 -30 -262', 'M4 -296 C-2 -286 -6 -272 -8 -258'
-  ].forEach((d, q) => ink(d, 433 + q, { w: 1.1, col: MC.hairL, al: 0.75 }));
+  c.translate(-hb * 0.4, hb * 0.5);
+  const hair = 'M57 -322 C52 -350 28 -362 2 -358 C-24 -354 -42 -336 -46 -312 C-49 -292 -53 -275 -58 -262 C-50 -255 -37 -255 -27 -259 C-19 -268 -13 -282 -11 -298 C-8 -312 -1 -321 9 -325 C18 -328 28 -325 34 -320 C40 -326 49 -326 57 -322 Z';
+  S(hair, 382, { fill: COL.dark });
+  S('M52 -338 C61 -331 65 -318 64 -306 C62 -302 58 -303 57 -306 C57 -313 56 -320 53 -326 Z', 383, { fill: COL.dark });
+  L('M26 -358 C29 -348 32 -336 34 -322', 384, { w: 2, al: 0.9, once: true }); // the parting
+  L('M8 -350 C-6 -344 -18 -330 -26 -310', 385, { w: 1.5, al: 0.55, once: true });
+  L('M-4 -340 C-16 -330 -24 -310 -30 -288', 386, { w: 1.5, al: 0.55, once: true });
+  // a little frizz
+  [[-30, -346, -35, -351], [-44, -322, -50, -324], [-50, -292, -56, -292], [-58, -266, -64, -264], [-12, -358, -14, -364], [58, -336, 63, -339], [-40, -336, -46, -340], [-47, -306, -53, -307], [-54, -278, -60, -277], [12, -360, 12, -366], [36, -356, 39, -361], [64, -318, 69, -319]].forEach(([a, b, c2, d], q) => L([a, b, (a + c2) / 2 + 1.5, (b + d) / 2 - 1, c2, d], 387 + q, { w: 1.6, al: 0.8, once: true }));
   c.restore();
+  // round glasses with dot eyes behind them; heavy, unimpressed lids
+  const blink = G.blink > 0 && !G.surprised;
+  [[30, -302], [47, -302]].forEach(([ex, ey], q) => {
+    const lx = ex + G.look * 0.6;
+    if (blink) L([ex - 5, ey, ex + 5, ey], 395 + q, { w: 2.4, once: true });
+    else if (G.surprised) dot(lx, ey - 1, 3.4);
+    else {
+      // half a dot under a lid line
+      c.fillStyle = ML;
+      c.beginPath();
+      c.arc(lx, ey - 1, 3.2, 0, Math.PI);
+      c.fill();
+      L([ex - 6, ey - 1.5, ex + 6, ey - 1.8], 397 + q, { w: 2.4, once: true });
+    }
+    L(Pen.oval(ex, ey, 9.5, 9.5, 20, 21 + q, 0.04), 400 + q, { w: 2.2, close: true });
+  });
+  L('M39.5 -304 C40.5 -306 42 -306 37.5 -304', 403, { w: 1.8, once: true });
+  L('M39.5 -305 L37.5 -305', 404, { w: 1.8, once: true }); // bridge
+  L('M20.5 -304 L-8 -300', 405, { w: 1.8, once: true }); // arm back into her hair
+  // a short, flat mouth (a small o when she's startled)
+  if (G.surprised) L(Pen.oval(37, -276, 3.2, 4, 12, 9, 0.05), 406, { w: 2.2, close: true });
+  else L('M29 -276 C33 -278 39 -278.3 44 -277', 406, { w: 2.8, once: true });
   Pen.k = k0;
   c.restore();
 }
@@ -1085,7 +978,7 @@ async function story() {
   await say("I walk home the long way. Trees never ask what I'm reading.");
   await say('Mrs. Dobbs is watering her plastic flowers again. Commitment. I respect it.');
   await arrive;
-  G.camTo = tall ? X13 - 28 : CAM13; // on a narrow phone, keep both Mavis and the gnome in view
+  G.camTo = tall ? X13 - 32 : CAM13; // on a narrow phone, keep both Mavis and the gnome in view
   await say("And then there's number 13.");
   await note({ kind: 'circle', x: X13, y: YH + 22, rx: 140, ry: 16 });
   await say("Nobody has lived here since before I was born. The grass isn't dead. It just… never grows.");
