@@ -620,97 +620,75 @@ function drawMavis(x) {
   c.rotate(Math.sin(ph - 0.6) * 0.035 * walk + Math.sin(G.t * 0.55) * 0.022 * (1 - walk) + G.look * 0.008);
   c.translate(-12, 258 + Math.sin(ph * 2 - 0.9) * 1.6 * walk); // head sits a little low and forward: a reader's slouch
   const hb = -Math.cos(ph * 2 - 1.3) * 2.4 * walk + Math.sin(G.windT * 1.7) * 0.9; // hair bounces, and lifts in the breeze
-  // a big, soft bob: parted in the middle, swept out to both sides, flaring wide at the jaw
-  const hairB = 'M12 -362 C-14 -364 -33 -351 -40 -328 C-45 -310 -48 -292 -48 -276 C-48 -261 -41 -252 -31 -252 C-24 -252 -20 -256 -17 -261 L-12 -268 L36 -268 L41 -261 C44 -256 48 -252 55 -252 C65 -252 72 -261 72 -276 C72 -292 69 -310 64 -328 C57 -351 38 -364 12 -362 Z';
-  c.save();
-  c.translate(-hb * 0.4, hb * 0.6);
-  const hq = pts(hairB);
-  Pen.fill(hq, MC.hair);
-  tex(hq);
-  sketch(hq, 390, { w: 2.4 });
-  // frizz: little loose hairs springing off the outside edge
-  for (let i = 1; i < hq.length / 2 - 1; i += 2) {
-    const hx = hq[i * 2], hy = hq[i * 2 + 1];
-    if (hy > -256) continue;
-    const a = Math.atan2(hy + 300, hx - 12) + Math.sin(i * 2.3 + Pen.boil * 0.7) * 0.4,
-      L = 2.5 + ((i * 37) % 5) * 0.7,
-      cv = (i % 2 ? 1 : -1) * 1.6;
-    ink([hx, hy, hx + Math.cos(a) * L * 0.5 - Math.sin(a) * cv, hy + Math.sin(a) * L * 0.5 + Math.cos(a) * cv, hx + Math.cos(a) * L, hy + Math.sin(a) * L], 400 + i, { w: 0.9, al: 0.55 });
-  }
-  c.restore();
-  // face, straight on to us
-  const face = 'M-15 -300 C-16 -280 -9 -262 3 -254 C8 -251 16 -251 21 -254 C33 -262 40 -280 39 -300 C39 -320 29 -333 12 -333 C-5 -333 -15 -320 -15 -300 Z';
+  // her face in side profile, looking the way she walks: forehead, a long straight nose, full lips, a soft chin
+  const face = 'M2 -337 C16 -339 27 -329 29 -313 C30 -307 31 -303 31 -299 C34 -293 38 -289 40.5 -284.5 C41.5 -282 38.5 -280.5 34.5 -280.5 C35.2 -278 35.6 -275.5 34.8 -273.4 C34 -271.6 33.4 -270.2 33.6 -268.6 C34.4 -266.8 34 -264.4 31.8 -263 C30.6 -261.4 31 -258.8 32 -255.5 C31 -250 24 -248 14 -248 C6 -250 1 -256 -2 -264 L-8 -300 C-8 -320 -6 -335 2 -337 Z';
   body(face, 420, MC.skin, { w: 2 });
-  // soft shadow where the hair falls over her face, and under the chin
-  flat('M-15 -300 C-16 -280 -9 -262 3 -254 C-3 -264 -7 -282 -7 -300 Z', MC.skinS, 0.8);
-  shade('M3 -254 C8 -251 16 -251 21 -254 C19 -249 5 -249 3 -254 Z', 421);
-  // the two curtains of hair from the parting, sweeping over her temples
-  c.save();
-  c.translate(-hb * 0.25, hb * 0.4);
-  const edgeL = 'M12 -350 C2 -349 -6 -342 -9 -331 C-11 -321 -10 -313 -8 -306 C-12 -298 -15 -288 -15 -276 C-18 -266 -24 -258 -32 -254',
-    edgeR = 'M12 -350 C22 -349 30 -342 33 -331 C35 -321 34 -313 32 -306 C36 -298 39 -288 39 -276 C42 -266 48 -258 56 -254';
-  [edgeL + ' C-40 -258 -45 -280 -45 -302 C-45 -332 -32 -356 12 -358 Z', edgeR + ' C64 -258 69 -280 69 -302 C69 -332 56 -356 12 -358 Z'].forEach(d => {
-    const cq = pts(d);
-    Pen.fill(cq, MC.hair);
-    tex(cq);
-  });
-  // only the edges that meet her face get a line, plus a few strands following the sweep
-  ink(edgeL, 430, { w: 2, twice: true });
-  ink(edgeR, 431, { w: 2, twice: true });
-  ink('M12 -357 C12 -350 12 -345 12 -340', 432, { w: 1.4, col: MC.hairL, al: 0.9 }); // the parting
-  [
-    'M8 -352 C-6 -348 -18 -336 -24 -318', 'M4 -348 C-10 -340 -20 -322 -26 -300', 'M-4 -340 C-16 -328 -24 -306 -28 -284',
-    'M16 -352 C30 -348 42 -336 48 -318', 'M20 -348 C34 -340 44 -322 50 -300', 'M28 -340 C40 -328 48 -306 52 -284'
-  ].forEach((d, q) => ink(d, 433 + q, { w: 1.1, col: MC.hairL, al: 0.75 }));
-  c.restore();
-  // heavy, sleepy eyes behind round wire glasses
+  shade('M14 -248 C24 -248 31 -250 32 -255.5 C28 -252 20 -251.5 14 -252 Z', 421);
+  Pen.glow(21, -278, 6, 4, 0.22, '210,110,80');
+  // the eye, seen from the side: a heavy lid over a sleepy almond
   const blink = G.blink > 0 && !G.surprised;
-  [[1, -296], [24, -296]].forEach(([ex, ey], q) => {
-    if (blink) return ink([ex - 6, ey + 1, ex, ey + 2.5, ex + 6, ey + 1], 440 + q, { w: 1.7 });
-    const open = G.surprised ? 1 : 0.45;
-    // the white of the eye, an almond, with the upper lid lowered over it
-    const top = ey + 3.5 - 7.5 * open;
-    const eye = [ex - 6.5, ey + 1, ex - 3, top + 0.5, ex + 3, top, ex + 6.5, ey + 1, ex + 3, ey + 3.5, ex - 3, ey + 3.5];
+  if (blink) ink('M15 -293 C18 -291.5 22 -291.5 25 -293', 440, { w: 1.8 });
+  else {
+    const open = G.surprised ? 1 : 0.5,
+      lid = -292 - 6 * open;
+    const eye = [15, -292.6, 19, lid + 0.8, 23.5, lid + 0.3, 26.4, lid + 1.2, 26.1, -291.2, 22, -290.1, 18, -290.7];
     Pen.fill(eye, '#f6efe4');
     c.save();
     Pen.path(c, eye);
     c.clip();
     c.fillStyle = '#4a3020';
     c.beginPath();
-    c.arc(ex + G.look * 0.8, ey + 0.5, 3.3, 0, TAU);
+    c.arc(24.4 + G.look * 0.3, -292.6, 3.1, 0, TAU);
     c.fill();
     c.fillStyle = MC.line;
     c.beginPath();
-    c.arc(ex + G.look * 0.8, ey + 0.5, 1.6, 0, TAU);
+    c.arc(25 + G.look * 0.3, -292.6, 1.5, 0, TAU);
     c.fill();
     c.restore();
-    ink([ex - 7.5, ey + 1.5, ex - 3, top - 0.5, ex + 3, top - 1, ex + 7.5, ey + 1], 442 + q, { w: 2.2 }); // the heavy lid
-    if (!G.surprised) ink([ex - 6, top - 3.5, ex, top - 4.8, ex + 6, top - 3.5], 444 + q, { w: 0.9, al: 0.5 }); // the crease above it
-  });
-  // round wire glasses
-  [[1, -295], [24, -295]].forEach(([gx, gy], q) => sketch(Pen.oval(gx, gy, 10.5, 10.5, 22, 7 + q, 0.03), 450 + q * 5, { w: 1.15 }));
-  ink('M10.5 -297 C11.5 -300 13.5 -300 14.5 -297', 460, { w: 1.3 }); // bridge
-  ink('M-9.5 -297 L-14 -299', 461, { w: 1.2 });
-  ink('M34.5 -297 L38 -299', 462, { w: 1.2 });
-  // soft, level brows
-  ink(G.surprised ? 'M-6 -312 Q1 -316 8 -312' : 'M-6 -309 Q1 -311 8 -309', 463, { w: 1.6, col: MC.hairS });
-  ink(G.surprised ? 'M17 -312 Q24 -316 31 -312' : 'M17 -309 Q24 -311 31 -309', 464, { w: 1.6, col: MC.hairS });
-  // a long, straight nose: one side of the bridge, and the base
-  ink('M10.5 -290 C10 -284 9.5 -279 9 -275', 465, { w: 1.4, al: 0.85 });
-  flat('M9 -289 C8.5 -283 8 -279 7.5 -276 L10 -276 C10.5 -280 11 -285 11 -289 Z', MC.skinS, 0.7);
-  ink('M7 -273 C9 -270.5 11 -270 12.5 -271 C14 -270 16 -270.5 18 -273', 466, { w: 1.6 });
-  ink('M9.5 -272.5 L10.5 -271.5 M15.5 -272.5 L14.5 -271.5', 467, { w: 1, al: 0.7 });
-  // full lips, quiet and unimpressed (a small o when she's startled)
-  if (G.surprised) {
-    flat(Pen.oval(12.5, -261, 3.5, 4, 12, 9), '#7a4434');
-    ink(Pen.oval(12.5, -261, 3.8, 4.3, 12, 9).concat([16.3, -261]), 470, { w: 1.5 });
-  } else {
-    const lips = 'M5 -263 C7.5 -265.3 10 -265.8 12.5 -264.6 C15 -265.8 17.5 -265.3 20 -263 C17 -259 8 -259 5 -263 Z';
-    flat(lips, MC.lip);
-    ink('M4 -262.4 C5.5 -263.4 8 -263.2 12.5 -263.2 C17 -263.2 19.5 -263.4 21 -262.4', 470, { w: 1.6 }); // where the lips meet: level, the corners just turned up
-    ink('M5 -263.5 C7.5 -265.5 10 -266 12.5 -264.7 C15 -266 17.5 -265.5 20 -263.5', 471, { w: 1, al: 0.6 });
-    ink('M8 -260.2 C10.5 -258.8 14.5 -258.8 17 -260.2', 472, { w: 1, al: 0.5 });
+    ink([14.5, -292.8, 19, lid - 0.2, 23.5, lid - 0.6, 27.2, lid + 0.9], 442, { w: 2.2 }); // the heavy lid
+    ink([17, -290.4, 21.5, -290, 25, -291.6], 443, { w: 0.9, al: 0.55 });
+    if (!G.surprised) ink([16, lid - 3.6, 20, lid - 4.6, 24.5, lid - 3.6], 444, { w: 0.9, al: 0.45 });
   }
+  // brow
+  ink(G.surprised ? 'M15 -306 Q21 -310 27.5 -307' : 'M15 -303.5 Q21 -305.5 27.5 -304.5', 463, { w: 1.7, col: MC.hairS });
+  // round wire glasses, edge-on: a narrow ring in front of the eye, the arm running back into her hair
+  sketch(Pen.oval(28.6, -294.5, 3, 9.6, 18, 7, 0.03), 450, { w: 1.2 });
+  ink('M28.5 -299.5 C24 -299 14 -298 2 -296', 461, { w: 1.2 });
+  ink('M29.5 -298 L30 -294', 462, { w: 1, col: '#f6efe4', al: 0.7 }); // a glint
+  // the nostril
+  ink('M33.5 -282.5 C32 -281 32.5 -279.5 35 -279.5', 465, { w: 1.3, al: 0.8 });
+  // lips (a little open when she's startled)
+  if (G.surprised) {
+    flat('M33 -272.5 C35.5 -273 36.5 -272 35.5 -270 C34 -269 33.5 -267 35 -265.5 C34 -263.5 31.5 -263.5 31 -265 C30 -268 30.5 -271 33 -272.5 Z', '#7a4434');
+    ink('M34.5 -270.5 C33 -269.5 33 -267 34.5 -266', 470, { w: 1.3 });
+  } else {
+    flat('M32.8 -273 C34.4 -273.4 35 -272.4 34.6 -270.8 L33.4 -268.8 C34.5 -267.4 34.2 -265 32 -264 C30.6 -265.6 30.6 -270.6 32.8 -273 Z', MC.lip);
+    ink('M31 -268.8 C32.2 -268.6 33.2 -268.7 34.2 -269', 470, { w: 1.5 }); // where the lips meet
+  }
+  // the bob from the side: parted in the middle and swept back off her forehead, over the ear,
+  // falling to a soft flare at her jaw
+  const hairS = 'M20 -339 C14 -362 -4 -369 -22 -363 C-42 -355 -52 -333 -54 -307 C-56 -289 -56 -273 -50 -263 C-44 -255 -30 -252 -18 -254 C-6 -256 6 -255 13 -259 C10 -267 4 -273 2 -284 C0 -296 2 -311 6 -322 C10 -330 15 -335 20 -339 Z';
+  c.save();
+  c.translate(-hb * 0.4, hb * 0.6);
+  const hq = pts(hairS);
+  Pen.fill(hq, MC.hair);
+  tex(hq);
+  sketch(hq, 390, { w: 2.3 });
+  // frizz on the outside edge (not where the hair meets her face)
+  for (let i = 1; i < hq.length / 2 - 1; i += 2) {
+    const hx = hq[i * 2], hy = hq[i * 2 + 1];
+    if (hy > -256 || (hx > -2 && hy > -345)) continue;
+    const a = Math.atan2(hy + 305, hx + 12) + Math.sin(i * 2.3 + Pen.boil * 0.7) * 0.4,
+      L = 2.5 + ((i * 37) % 5) * 0.7,
+      cv = (i % 2 ? 1 : -1) * 1.6;
+    ink([hx, hy, hx + Math.cos(a) * L * 0.5 - Math.sin(a) * cv, hy + Math.sin(a) * L * 0.5 + Math.cos(a) * cv, hx + Math.cos(a) * L, hy + Math.sin(a) * L], 400 + i, { w: 0.9, al: 0.55 });
+  }
+  // strands sweeping back from her forehead and down
+  [
+    'M16 -344 C4 -354 -16 -350 -32 -326', 'M14 -336 C0 -342 -20 -330 -38 -302', 'M10 -326 C-4 -326 -22 -312 -40 -280',
+    'M6 -312 C-6 -306 -18 -290 -30 -262', 'M4 -296 C-2 -286 -6 -272 -8 -258'
+  ].forEach((d, q) => ink(d, 433 + q, { w: 1.1, col: MC.hairL, al: 0.75 }));
+  c.restore();
   Pen.k = k0;
   c.restore();
 }
